@@ -39,6 +39,7 @@ void main() {
   vec3 v = vec3(n.x * cam.x - n.z * cam.y, n.y * tilt.x - t * tilt.y, t * tilt.x + n.y * tilt.y);
   float shade = 1.;
   if (kind > .5 && kind < 1.5) { // 조리대 윗면: 정수기와 컵의 그림자
+    if (color.r > color.b * 1.3) { float s = vW.z * 1.7 + sin(vW.x * .11 + vW.z * .5) * .8; c *= .97 + .035 * sin(s * 3.1) + .02 * sin(s * 11.); } // 나뭇결
     if (n.y > .5) {
       float d = box(vW.xz, foot.xy + vec2(.6, .8), foot.zw - 1.);
       shade *= 1. - .5 * exp(-max(d, 0.) * .42);
@@ -47,14 +48,17 @@ void main() {
     }
   } else if (kind > 1.5 && kind < 2.5) { // 벽 타일
     if (n.z > .5) {
-      vec2 g = vec2(mod(vW.x + 7.5, 15.) - 7.5, mod(vW.y, 10.) - 5.);
-      float grout = max(line(abs(g.x) - 7.5, .13), line(abs(g.y) - 5., .13));
-      c = mix(c, vec3(.5, .68, .59), grout * mix(.8, .16, smoothstep(44., 56., vW.y))); // 제목 뒤에서는 줄눈을 옅게
+      // 세로로 쌓은 타일(6×18cm)은 55cm까지, 그 위는 칠한 벽
+      vec2 g = vec2(mod(vW.x + 3., 6.) - 3., mod(vW.y, 18.) - 9.);
+      float grout = max(line(abs(g.x) - 3., .07), line(abs(g.y) - 9., .07)), tiled = step(vW.y, 54.);
+      c = mix(vec3(.925, .93, .915), mix(c, c * .86, grout), tiled);
+      c *= 1.3 - .13 * line(vW.y - 54., .12);
       float d = box(vW.xy, vec2(foot.x + 2., deep * .5), vec2(foot.z - 1., deep * .5 - 1.));
       shade *= 1. - .24 * exp(-max(d, 0.) * .2);
       shade *= 1. - .16 * exp(-max(vW.y, 0.) * .35);
     }
   } else if (kind > 2.5 && kind < 3.5) { // 서랍장 문 틈
+    c *= 1.2;
     if (n.z > .5) c *= 1. - .35 * line(mod(vW.x + 22.5, 45.) - 22.5, .12);
     shade *= 1. - .35 * exp((vW.y + 4.) * .35);
   }
@@ -176,7 +180,7 @@ export function createScene(canvas) {
     const { W, H, r, C, S, k, ox, oy, w, d, h, counter, gap, cup, look: L, color, bare } = s;
     if (canvas.width !== Math.round(W * r) || canvas.height !== Math.round(H * r)) { canvas.width = Math.round(W * r); canvas.height = Math.round(H * r); }
     gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.clearColor(...(bare ? [0, 0, 0, 0] : [...rgb("#123f32"), 1])); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.clearColor(...(bare ? [0, 0, 0, 0] : [...rgb("#f3f4f1"), 1])); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniform4f(U.cam, C, S, k, counter / 2); gl.uniform4f(U.view, ox, oy, W, H); gl.uniform2f(U.tilt, s.cf, s.sf);
     const z0 = gap, zc = gap + d / 2, z1 = gap + d;
     gl.uniform4f(U.foot, 0, zc, w / 2, d / 2); gl.uniform4f(U.cupAt, 0, 0, cup.z, cup.ground); gl.uniform1f(U.deep, h);
@@ -184,11 +188,11 @@ export function createScene(canvas) {
     // 부엌: 벽, 서랍장, 조리대
     const reach = 95 * C + (w / 2 + 6) * Math.abs(S);
     if (!bare) {
-    part([0, 50, -2.5], [reach, 130, 2.5], 0.05, 0.05, "#2b7359", { kind: 2, gloss: 0.3 });
-    part([0, -44, (counter - 3) / 2], [reach - 0.3, 40, (counter - 3) / 2], 0.2, 0.2, "#d2a679", { kind: 3 });
-    part([0, -2, counter / 2], [reach, 2, counter / 2], 0.5, 0.5, "#e4e2da", { kind: 1, gloss: 0.18 });
+    part([0, 50, -2.5], [reach, 130, 2.5], 0.05, 0.05, "#dfe2dd", { kind: 2, gloss: 0.05 });
+    part([0, -44, (counter - 3) / 2], [reach - 0.3, 40, (counter - 3) / 2], 0.2, 0.2, "#eceae5", { kind: 3 });
+    part([0, -2, counter / 2], [reach, 2, counter / 2], 0.5, 0.5, "#d3a878", { kind: 1, gloss: 0.08 });
     const rest = counter - z1;
-    if (rest > 0.2) part([0, 0.03, z1 + rest / 2], [w / 2, 0.05, rest / 2], 0.05, 0.02, "#f4c21b", { kind: 1 });
+    if (rest > 0.2) part([0, 0.03, z1 + rest / 2], [w / 2, 0.05, rest / 2], 0.05, 0.02, "#f6f1e6", { kind: 1 });
     }
     // 정수기. 폭·깊이·높이는 실제 크기, 겉모양은 판매 사진을 보고 어림해 그림
     const stem = d * L.stem, neck = h * (1 - L.head), R = L.round ?? 1.1, th = h * 0.05, zs = z0 + stem, body = L.side ?? color;
@@ -217,6 +221,7 @@ export function createScene(canvas) {
     // 조작부
     panel(L.ui, color, hw / hh);
     gl.enable(gl.BLEND); part([0, hy, zf + 0.03], [hw - 0.35, 0.02, hh - 0.35], 0.02, 0.01, "#ffffff", { M: FRONT, kind: 7 }); gl.disable(gl.BLEND);
+    if (L.ui === "hyundai") for (const x of [-1, 1]) for (const [y, z, hy2, hz] of [[0.6, 0.12, 0.32, 0.05], [0.6, 0.62, 0.32, 0.05]]) part([x * w / 2, h * y, z0 + stem * z], [h * hy2, 0.03, hz], 0.04, 0.01, dim(color, 0.72), { M: SIDE });
     // 벽으로 가는 호스: 틈이 필요한 까닭
     if (gap > 0.5 && !bare) for (const x of [-2, 2]) part([x, h * 0.16, gap / 2 + 0.4], [0.6, gap / 2 + 0.4, 0.6], 0.6, 0.1, x < 0 ? "#8fb4c4" : "#eceeea", { M: FRONT, gloss: 0.4 });
     // 컵

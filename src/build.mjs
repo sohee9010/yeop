@@ -46,7 +46,7 @@ export async function build() {
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${SITE}/${path}"><meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${SITE}/${path}"><meta property="og:image" content="${SITE}/${og}">
-<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#123f32"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23f4c21b' d='M0 0h32v32H0z'/%3E%3Cpath stroke='%2314231d' stroke-width='3' d='M5 32V18M12 32v-8M19 32v-8M26 32V18'/%3E%3C/svg%3E">
+<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#eceeea"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23d23d1f' d='M0 0h32v32H0z'/%3E%3Cpath stroke='%23fff' stroke-width='3' d='M5 32V18M12 32v-8M19 32v-8M26 32V18'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;600;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="${up}style.css"></head><body data-up="${up}">
@@ -61,16 +61,22 @@ ${data ? `<script type="application/json" id="data">${JSON.stringify(data).repla
     if (path !== "404/") urls.push(path);
   };
 
-  // 답 하나를 눈금 하나로: 빨간 눈금은 깊이를 빠뜨린 답
-  const ticks = (miss, all) => `<span class="ticks" aria-hidden="true">${'<i class="x"></i>'.repeat(miss)}${"<i></i>".repeat(all - miss)}</span>`;
-  const claim = (p) => p.width
-    ? `<b>폭을 적은 답 ${p.width}건 중 ${p.widthOnly}건이 깊이를 빠뜨렸습니다.</b>${ticks(p.widthOnly, p.width)}<small><i class="x"></i>깊이 없음 <i></i>깊이도 말함</small>`
-    : `<b>이 제품을 추천한 답 ${p.mentions}건에는 크기 숫자가 없습니다.</b>`;
+  // 폭을 알려 준 답이 둘로 어떻게 갈리는지 보여 주는 막대
+  const split = (miss, all) => `<div class="split" style="--m:${(miss / all * 100).toFixed(1)}%"><p class="m"><b>${miss}개</b> 폭만 알려 줌</p>${all > miss ? `<p><b>${all - miss}개</b> 깊이도 알려 줌</p>` : ""}</div>`;
+  // 답 원문에서 폭을 말한 문장 하나만 떼어 옵니다. 고치지 않고 자르기만 합니다.
+  const bite = (quote) => quote.split(/\s·\s|…|(?<=[.!?])\s/).map((t) => t.replace(/^[^“”]{0,12}:\s*/, "").trim()).filter((t) => /(폭|너비|가로)[^\d]{0,14}\d/.test(t) && t.length > 14 && t.length < 110 && !/^[)\]]/.test(t))[0];
+  const sample = (p) => a.rows.filter((r) => r.id === p.id && r.missed && r.width && !r.depth).sort((x, y) => y.week.localeCompare(x.week)).map((r) => ({ ...r, line: bite(r.quote) })).filter((r) => r.line).sort((x, y) => Math.abs(x.line.length - 42) - Math.abs(y.line.length - 42))[0];
+  const claim = (p) => {
+    const q = sample(p);
+    const chat = q ? `<div class="chat"><p class="q">${esc(q.question)}</p><p class="a">${esc(q.line)}</p><p class="who">${esc(q.ai)}의 ${esc(p.name)} 소개. <a href="${GR}/q/${q.slug}">GenRank.com, 측정 주 ${q.week}</a></p></div><p class="punch">깊이가 ${c1(p.d)}cm라는 말은 없었습니다.</p>` : "";
+    if (!p.width) return `<p>이 정수기를 추천한 AI 답 ${p.mentions}개에는 폭도 깊이도 없었습니다.</p>`;
+    return `${chat}<p>이 정수기의 폭을 알려 준 AI 답은 모두 ${p.width}개입니다. ${p.widthOnly ? `그중 ${p.widthOnly}개는 깊이를 알려 주지 않았습니다.` : "모두 깊이도 알려 줬습니다."}</p>${split(p.widthOnly, p.width)}`;
+  };
   const src = (p) => `<a href="${grProduct(p)}">GenRank.com에서 ${esc(p.name)} 보기</a>, 측정 주 ${span}`;
 
   const byDepth = [...list].sort((x, y) => x.d - y.d), home = fit(list, 60, 5);
   const marks = (lo, hi, list) => list.map((n) => `<b style="left:${((n - lo) / (hi - lo) * 100).toFixed(2)}%">${n}</b>`).join("");
-  const ruler = (id, label, lo, hi, value, list) => `<label class="measure"><span>${label}<output id="${id}Out">${value}cm</output></span><span class="ruler" style="--n:${hi - lo}"><span class="nums" aria-hidden="true">${marks(lo, hi, list)}</span><input id="${id}" type="range" min="${lo}" max="${hi}" value="${value}"></span></label>`;
+  const ruler = (id, label, lo, hi, value, list, hint) => `<div class="measure"><label for="${id}">${label}</label><output id="${id}Out" for="${id}">${value}cm</output><p>${hint}</p><span class="ruler" style="--n:${hi - lo};--p:${((value - lo) / (hi - lo) * 100).toFixed(2)}%"><span class="nums" aria-hidden="true">${marks(lo, hi, list)}</span><input id="${id}" type="range" min="${lo}" max="${hi}" value="${value}"></span></div>`;
   const stage = (p, h1, sub, up) => `
 <main><section class="tool" aria-label="정수기 돌려 보기">
 <div class="scene"><canvas id="gl" aria-hidden="true"></canvas><canvas id="scene" role="img" aria-label="${esc(p.name)}, 폭 ${c1(p.w)}cm, 깊이 ${c1(p.d)}cm"></canvas>
@@ -78,40 +84,41 @@ ${data ? `<script type="application/json" id="data">${JSON.stringify(data).repla
 <button id="sound" type="button" aria-label="소리" aria-pressed="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
 <div class="turn"><button id="toFront" type="button" aria-pressed="true">앞모습</button><button id="toSide" type="button" aria-pressed="false">옆모습</button><input id="yaw" type="range" min="-90" max="90" value="0" aria-label="정수기 돌리기"></div></div>
 <div class="panel"><div id="verdict" class="verdict" aria-live="polite"><strong id="big">폭 ${c1(p.w)}cm, 깊이 ${c1(p.d)}cm</strong><p id="more">${esc(p.name)}의 크기입니다.</p><button id="better" type="button" hidden></button></div>
-<div class="set">${ruler("counter", "우리 집 조리대 깊이", 40, 75, 60, [40, 45, 50, 55, 60, 65, 70, 75])}${ruler("gap", "벽에서 띄울 틈 (호스와 콘센트)", 0, 12, 5, [0, 2, 4, 6, 8, 10, 12])}</div>
+<div class="set">${ruler("counter", "우리 집 조리대 깊이", 40, 75, 60, [40, 50, 60, 70], "벽에서 앞 모서리까지. 자가 없으면 A4 긴 쪽을 대 보세요. 두 번이면 59.4cm입니다.")}${ruler("gap", "벽에서 띄울 틈", 0, 12, 5, [0, 3, 6, 9, 12], "뒤쪽 호스와 콘센트가 들어갈 자리입니다.")}</div>
 <div class="choose"><h2 id="fitHead">우리 집에 맞는 정수기 ${home.good.length}개</h2><p id="fitNote">조리대 60cm, 벽 틈 5cm에서 앞에 ${ROOM}cm 이상 남는 것을 셌습니다.</p><nav id="lineup" class="lineup" aria-label="정수기 고르기">${byDepth.map((x) => `<a href="${up}p/${x.id}/" data-id="${x.id}"${x.id === p.id ? ' aria-current="true"' : ""}${roomLeft(x, 60, 5) < ROOM ? ' class="no"' : ""}><img src="${up}pic/${x.id}.webp" width="120" height="120" alt="" loading="lazy"><span>${esc(x.name)}</span><em>앞에 ${roomLeft(x, 60, 5)}cm</em></a>`).join("")}</nav>
 <div class="paint"><span>색 <b id="colorName">${esc(p.look.colors[0][0])}</b></span><div id="colors"></div></div></div>
-<div class="acts"><button id="print" class="main">바닥 자리 실물 크기로 인쇄</button><button id="share">이 결과 보내기</button><button id="memo">설치 기사님께 물어볼 것 복사</button><p id="toast" role="status"></p></div></div></section>
-<section class="told"><h2>${esc("AI가 빠뜨린 것")}</h2>
+<div class="paper"><h2>자 없이 A4로 자리 잡아 보기</h2><p id="a4say">벽에 A4 긴 쪽을 대고 앞 끝을 표시해 보세요.</p><svg id="a4pic" viewBox="0 0 320 96" aria-hidden="true"></svg><p class="src">신용카드 긴 쪽은 8.6cm입니다. 프린터가 있으면 <button id="print" type="button">실물 크기로 인쇄</button></p></div>
+<div class="acts"><button id="share" class="main">이 결과 보내기</button><button id="memo">설치 기사님께 물어볼 것 복사</button><p id="toast" role="status"></p></div></div></section>
+<section class="told"><h2>AI에게 정수기를 물어봤더니</h2>
 <div id="claim">${claim(p)}</div><p class="src" id="src">${src(p)}</p>
-<div id="quotes"><button id="load">AI 답 원문 보기</button></div></section>`;
+<div id="quotes"><button id="load">이 정수기를 추천한 AI 답 더 읽기</button></div></section>`;
 
   const appData = {
     products: list.map(({ match, ...p }) => ({ ...p, gr: grProduct(p), claim: claim(p) })), span, site: SITE,
   };
   // 깊이를 60cm 조리대에 댄 줄자 길이로 보여 줍니다.
-  const table = (up, rows) => `<table><caption>노란 줄자는 깊이 60cm 조리대에 댄 제품 깊이입니다. "4건 중 1건"은 폭을 적은 AI 답 4건 가운데 1건에 깊이가 없었다는 뜻입니다. 측정 주 ${span}, 출처 GenRank.com</caption><thead><tr><th>제품</th><th>폭</th><th>깊이</th><th>깊이 빠뜨린 답</th></tr></thead><tbody>${rows
-    .map((p) => `<tr><td><a href="${up}p/${p.id}/">${esc(p.name)}</a></td><td>${c1(p.w)}cm</td><td class="deep"><span style="--d:${(p.d / 6).toFixed(1)}%"><b>${c1(p.d)}cm</b></span></td><td><a href="${grProduct(p)}">${p.width}건 중 ${p.widthOnly}건</a></td></tr>`).join("")}</tbody></table>`;
+  const table = (up, rows) => `<table><caption>막대 전체가 깊이 60cm 조리대입니다. 마지막 칸은 폭을 알려 준 AI 답 가운데 폭만 말한 답의 수입니다. 출처 GenRank.com, 측정 주 ${span}</caption><thead><tr><th>제품</th><th>폭</th><th>깊이</th><th>폭만 말한 AI 답</th></tr></thead><tbody>${rows
+    .map((p) => `<tr><td><a href="${up}p/${p.id}/">${esc(p.name)}</a></td><td>폭 ${c1(p.w)}cm</td><td class="deep"><span style="--d:${(p.d / 6).toFixed(1)}%"><b>깊이 ${c1(p.d)}cm</b></span></td><td><a href="${grProduct(p)}">${p.width}개 중 ${p.widthOnly}개</a></td></tr>`).join("")}</tbody></table>`;
 
   // AI별: 답 10개가 안 되면 우연일 수 있어 맨 앞에 세우지 않습니다.
   const enough = a.byAi.filter((x) => x.width >= 10), worst = enough[0], best = enough.at(-1);
   const says = (x) => `${x.width}개 중 ${x.widthOnly}개`;
-  const aiFact = worst && best !== worst ? `폭을 말한 ${worst.ai} 답은 ${says(worst)}${worst.width === worst.widthOnly ? " 모두" : "에"} 깊이 숫자가 없었습니다. 가장 적게 빠뜨린 ${best.ai}도 ${says(best)}를 빠뜨렸습니다.` : "";
-  const aiRows = `<ul class="ais">${a.byAi.map((x) => `<li><b>${esc(x.ai)}</b><span>${says(x)}</span>${ticks(x.widthOnly, x.width)}</li>`).join("")}</ul><p class="src"><i class="x"></i>깊이 없음 <i></i>깊이도 말함. <a href="${GR}/c/${CAT}">GenRank.com 정수기 답변</a>, 측정 주 ${span}. 답이 10개보다 적은 AI는 참고만 하세요.</p>`;
+  const aiFact = worst && best !== worst ? `${worst.ai}의 답은 ${worst.width === worst.widthOnly ? `${worst.width}개 모두` : `${says(worst)}가`} 폭만 말했습니다. 깊이를 가장 잘 챙긴 ${best.ai}도 ${says(best)}는 폭만 말했습니다.` : "";
+  const aiRows = `<ul class="ais">${a.byAi.map((x) => `<li><b>${esc(x.ai)}</b><span>${says(x)}가 폭만</span><i style="--m:${(x.widthOnly / x.width * 100).toFixed(1)}%"></i></li>`).join("")}</ul><p class="src">폭을 알려 준 답만 셌습니다. 답이 10개보다 적은 AI는 참고만 하세요. <a href="${GR}/c/${CAT}">GenRank.com 정수기 답변</a>, 측정 주 ${span}</p>`;
   const deepest = byDepth.at(-1), shortest = byDepth[0];
-  const fact = `정수기 폭을 숫자로 말한 AI 답 ${T.width}개 중 ${T.widthOnly}개는 깊이가 몇 cm인지 말하지 않았습니다.`;
+  const fact = `정수기 폭을 알려 준 AI 답 ${T.width}개 중 ${T.widthOnly}개는 폭만 말하고 깊이는 알려 주지 않았습니다.`;
   page("", {
     title: "옆에서 보면: AI가 추천한 한 뼘 정수기, 깊이는 몇 cm?", desc: `${fact} 정수기를 옆으로 돌려 우리 집 조리대에 남는 자리를 확인하세요.`,
     data: { ...appData, now: lead.id },
-    body: (up) => stage(lead, `폭 ${c1(lead.w)}cm 정수기,<br>옆에서 보면?`, `AI 답 ${T.width}개 중 ${T.widthOnly}개가 깊이 숫자를 빠뜨렸습니다.`, up) + `
-<section class="found"><h2>${T.width}개 중 ${T.widthOnly}개</h2>${ticks(T.widthOnly, T.width)}<p>${fact} 폭은 비슷해도 깊이는 ${c1(shortest.d)}cm(${esc(shortest.name)})부터 ${c1(deepest.d)}cm(${esc(deepest.name)})까지 벌어집니다.</p>${table(up, byDepth)}</section>
-<section><h2>어느 AI가 자주 빠뜨렸나</h2><p>${esc(aiFact)}</p>${aiRows}<p class="next"><a href="${up}ai/">AI별로 실제 답 읽어 보기</a></p></section>
-<section><h2>AI에게 한 질문</h2><ul class="qs">${idx.questions.map((q) => `<li><a href="${up}q/${q.slug}/">${esc(q.text)}</a></li>`).join("")}</ul></section></main>`,
+    body: (up) => stage(lead, `폭 ${c1(lead.w)}cm 정수기,<br>옆에서 보면?`, `AI는 폭은 알려 주면서 깊이는 잘 알려 주지 않습니다.`, up) + `
+<section class="found"><h2>폭을 알려 준 AI 답 10개 중 ${Math.round(T.widthOnly / T.width * 10)}개는 깊이를 빼먹었습니다</h2><p>${fact}</p>${split(T.widthOnly, T.width)}<h3>폭은 비슷한데 깊이는 이만큼 다릅니다</h3>${table(up, byDepth)}</section>
+<section><h2>깊이를 잘 안 알려 주는 AI</h2><p>${esc(aiFact)}</p>${aiRows}<p class="next"><a href="${up}ai/">AI마다 뭐라고 했는지 읽어 보기</a></p></section>
+<section><h2>AI에게 물은 질문</h2><ul class="qs">${idx.questions.map((q) => `<li><a href="${up}q/${q.slug}/">${esc(q.text)}</a></li>`).join("")}</ul></section></main>`,
   });
   for (const p of list)
     page(`p/${p.id}/`, {
       title: `${p.name} 깊이 ${c1(p.d)}cm, 우리 집 조리대에 맞을까 | 옆에서 보면`, og: pic(p.id),
-      desc: `${p.name}(${p.model}) 폭 ${c1(p.w)}, 깊이 ${c1(p.d)}, 높이 ${c1(p.h)}cm. AI 답 ${p.mentions}건에 나왔고 폭을 적은 ${p.width}건 중 ${p.widthOnly}건은 깊이를 빠뜨렸습니다.`,
+      desc: `${p.name}(${p.model}) 폭 ${c1(p.w)}, 깊이 ${c1(p.d)}, 높이 ${c1(p.h)}cm. AI 답 ${p.mentions}건에 나왔고 폭을 알려 준 답 ${p.width}개 중 ${p.widthOnly}개는 깊이를 알려 주지 않았습니다.`,
       data: { ...appData, now: p.id },
       body: (up) => stage(p, `${esc(p.name)},<br>옆에서 보면?`, `폭 ${c1(p.w)}cm, 높이 ${c1(p.h)}cm`, up) + `
 <section><h2>크기를 확인한 곳</h2><p>${esc(p.model)}: ${p.w}×${p.d}×${p.h}mm (폭×깊이×높이). <a href="${p.spec}">${esc(p.specName)}</a>, 2026년 12월 29일 확인</p></section></main>`,
@@ -127,8 +134,8 @@ ${data ? `<script type="application/json" id="data">${JSON.stringify(data).repla
   }
   page("c/", { title: "AI가 추천한 정수기, 깊이가 짧은 순서 | 옆에서 보면", desc: `정수기 ${list.length}종의 폭과 깊이를 짧은 순서로 봅니다.`,
     body: (up) => `<main class="read"><h1>깊이가 짧은 정수기부터</h1>${table(up, byDepth)}</main>` });
-  page("ai/", { title: "정수기 깊이를 가장 자주 빠뜨린 AI | 옆에서 보면", desc: aiFact || fact,
-    body: (up) => `<main class="read"><h1>어느 AI가 깊이를 자주 빠뜨렸나</h1><p>정수기 폭을 숫자로 말한 답만 모아, 깊이가 몇 cm인지도 말했는지 셌습니다. ${esc(aiFact)}</p>${aiRows}<h2>깊이를 빠뜨린 답은 이렇게 말했습니다</h2>${a.byAi.map((x) => { const q = a.rows.filter((r) => r.ai === x.ai && r.missed && r.width).sort((m, n) => n.week.localeCompare(m.week))[0], p = q && list.find((y) => y.id === q.id); return p ? `<blockquote><p>“${esc(q.quote)}”</p><p class="src">${esc(x.ai)}, 측정 주 ${q.week}. <a href="${GR}/q/${q.slug}">${esc(q.question)}</a></p><p class="next"><a href="${up}p/${p.id}/">${esc(p.name)}, 실제 깊이 ${c1(p.d)}cm 보기</a></p></blockquote>` : ""; }).join("")}<h2>읽을 때 주의할 점</h2><p>깊이를 빠뜨렸다고 나쁜 AI라는 뜻은 아닙니다. 질문에 크기를 묻지 않은 경우가 많습니다. AI 이름은 측정할 때 쓴 모델 이름이라, 중간에 모델이 바뀌면 따로 셉니다.</p></main>` });
+  page("ai/", { title: "정수기 깊이를 잘 안 알려 주는 AI | 옆에서 보면", desc: aiFact || fact,
+    body: (up) => `<main class="read"><h1>깊이를 잘 안 알려 주는 AI</h1><p>AI에게 정수기를 추천받고, 폭을 알려 준 답이 깊이도 알려 줬는지 셌습니다. ${esc(aiFact)}</p>${aiRows}<h2>폭만 알려 준 답</h2>${a.byAi.map((x) => { const q = a.rows.filter((r) => r.ai === x.ai && r.missed && r.width).sort((m, n) => n.week.localeCompare(m.week))[0], p = q && list.find((y) => y.id === q.id); return p ? `<blockquote><p>“${esc(q.quote)}”</p><p class="src">${esc(x.ai)}, 측정 주 ${q.week}. <a href="${GR}/q/${q.slug}">${esc(q.question)}</a></p><p class="next"><a href="${up}p/${p.id}/">${esc(p.name)}, 실제 깊이 ${c1(p.d)}cm 보기</a></p></blockquote>` : ""; }).join("")}<h2>읽을 때 주의할 점</h2><p>깊이를 빠뜨렸다고 나쁜 AI라는 뜻은 아닙니다. 질문에 크기를 묻지 않은 경우가 많습니다. AI 이름은 측정할 때 쓴 모델 이름이라, 중간에 모델이 바뀌면 따로 셉니다.</p></main>` });
   page("about/", { title: "센 방법과 한계 | 옆에서 보면", desc: "AI 답에서 폭과 깊이를 어떻게 셌는지, 무엇을 모르는지 적었습니다.",
     body: () => `<main class="read"><h1>센 방법</h1><p>GenRank.com이 매주 AI 서비스에 정수기를 묻고 받은 답 원문을 읽습니다. 측정 주는 ${span}, 질문은 ${idx.questions.length}개, 답은 ${T.all}개입니다.</p><p>첫 화면의 ${T.width}개 중 ${T.widthOnly}개는 답 하나를 통째로 보고 센 값입니다. 폭 숫자가 있는 답 가운데 깊이나 세로 숫자, 크기를 곱한 표기가 하나도 없는 답을 셌습니다. 애매하면 깊이를 말한 쪽에 넣었습니다.</p><p>제품별 숫자는 답에서 제품 이름이 나온 자리부터 다음 제품 이름 전까지(최대 420자)를 그 제품 이야기로 봅니다. 거기에 “폭·너비·가로”와 cm·mm 숫자가 있으면 폭을 말한 것으로, “깊이·앞뒤”와 숫자가 있거나 폭×깊이×높이가 함께 있으면 깊이도 말한 것으로 셉니다.</p><h2>한계</h2><p>제품별 숫자에서 “세로”는 높이로도 쓰여 깊이로 세지 않습니다. 실제 폭과 크게 다른 숫자는 다른 제품 이야기로 보고 뺍니다. 표나 이미지로만 전한 크기는 놓칠 수 있습니다. 크기를 확인한 ${products.length}종만 셉니다. 기본 조리대 깊이 60cm와 벽 틈 5cm는 가정값이니 직접 재서 바꿔 주세요.</p></main>` });
   page("404/", { title: "없는 주소 | 옆에서 보면", desc: "주소를 찾지 못했습니다.", body: (up) => `<main class="read"><h1>여기엔 정수기가 없습니다</h1><p><a href="${SITE}/">첫 화면에서 정수기 돌려 보기</a></p></main>` });

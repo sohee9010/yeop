@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { analyze, answerSays, readSizes } from "../src/analyze.mjs";
-import { fit } from "../src/fit.js";
+import { a4, fit } from "../src/fit.js";
 const products = JSON.parse(readFileSync(new URL("../data/products.json", import.meta.url)));
 
 test("크기 읽기", () => {
@@ -56,4 +56,8 @@ test("AI별로 셈", () => {
   const says = (model_id, response_text) => ({ model_id, status: "ok", response_text });
   const r = { week_start: "2026-12-27", question: { slug: "q", text: "?" }, models: [{ model_id: "m1", name: "하나" }, { model_id: "m2", name: "둘" }], responses: [says("m1", "폭 18cm, 깊이 34cm"), says("m2", "폭 18cm로 좁아요"), says("m2", "좁아요")] };
   assert.deepEqual(analyze([r], products).byAi, [{ ai: "둘", all: 2, width: 1, widthOnly: 1 }, { ai: "하나", all: 1, width: 1, widthOnly: 0 }]);
+});
+test("A4로 재기", () => {
+  assert.deepEqual(a4({ d: 368 }, 5), { reach: 41.8, sheets: 1, more: 12.1 });
+  assert.deepEqual(a4({ d: 504.8 }, 12), { reach: 62.5, sheets: 2, more: 3.1 });
 });

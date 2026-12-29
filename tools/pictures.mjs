@@ -25,7 +25,7 @@ try {
   for (const [name, path, head] of [["main", "", "AI는 정수기<br>앞모습만<br>말했습니다"], ...products.map((p) => [p.id, `p/${p.id}/`, `${p.name},<br>옆에서 보면?`])]) {
     await cmd("Page.navigate", { url: `${site}${path}?c=60&g=5` }); await wait(900);
     await js(`(()=>{const s=document.querySelector(".scene");document.body.append(s);for(const e of [...document.body.children])if(e!==s)e.style.display="none";s.style.cssText="position:fixed;inset:0;height:630px;min-height:0";for(const c of s.querySelectorAll("canvas"))c.style.cssText="left:400px;width:800px";
-      document.body.style.background="#123f32";for(const q of [".turn","#sound"])document.querySelector(q).style.display="none";const y=document.getElementById("say");y.innerHTML=${JSON.stringify(`<h1 style="font-size:64px">${head}</h1>`)};y.style.cssText="left:56px;right:auto;top:0;width:430px;height:0;padding-top:0";y.firstChild.style.marginTop="56px"})()`);
+      document.body.style.background="#f3f4f1";for(const q of [".turn","#sound"])document.querySelector(q).style.display="none";const y=document.getElementById("say");y.innerHTML=${JSON.stringify(`<h1 style="font-size:64px">${head}</h1>`)};y.style.cssText="left:56px;right:auto;top:0;width:430px;height:0;padding-top:0";y.firstChild.style.marginTop="56px"})()`);
     await wait(400);
     writeFileSync(at(`public/og/${name}.png`), Buffer.from((await cmd("Page.captureScreenshot")).data, "base64"));
   }

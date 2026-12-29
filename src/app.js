@@ -1,5 +1,5 @@
 import { createScene } from "./scene.js";
-import { ROOM, fit } from "./fit.js";
+import { ROOM, a4, fit } from "./fit.js";
 const $ = (id) => document.getElementById(id);
 const D = JSON.parse($("data").textContent);
 const up = document.body.dataset.up;
@@ -16,7 +16,7 @@ const left = () => counter - gap - p.d / 10;
 
 /* ---------- 그림: 정수기는 scene.js가, 치수선과 화살표는 위에 겹친 캔버스가 그립니다. 단위는 cm ---------- */
 const cv = $("scene"), g = cv.getContext("2d"), scene = createScene($("gl"));
-const INK = "#14231d", TAPE = "#f4c21b", RED = "#d8391c", CUP = 4.2;
+const INK = "#1f2321", RED = "#d23d1f", CUP = 4.2;
 const cup = { state: "stand", y: 0, tilt: 0, push: 0, t0: 0 };
 const side = () => Math.abs(yaw) >= 45;
 const css = getComputedStyle(cv);
@@ -35,33 +35,27 @@ function draw() {
   if (!scene.ok) { // WebGL이 없는 기기: 크기만 맞는 간단한 그림
     const quad = (c, ...q) => { g.beginPath(); q.forEach((v, i) => g[i ? "lineTo" : "moveTo"](...P(...v))); g.closePath(); g.fillStyle = c; g.fill(); };
     const x = S < 0 ? -w / 2 : w / 2, far = 60 * C + w;
-    g.fillStyle = "#123f32"; g.fillRect(0, 0, W, H);
+    g.fillStyle = "#f3f4f1"; g.fillRect(0, 0, W, H);
     quad("#e4e2da", [-far, 0, 0], [far, 0, 0], [far, 0, counter], [-far, 0, counter]); quad("#b9b7ae", [x, 0, 0], [x, 0, counter], [x, -4, counter], [x, -4, 0]);
     quad("#fff", [-w / 2, h, z0], [w / 2, h, z0], [w / 2, h, z1], [-w / 2, h, z1]); quad("#c9ccc8", [x, 0, z0], [x, h, z0], [x, h, z1], [x, 0, z1]); quad("#eeeeea", [-w / 2, 0, z1], [w / 2, 0, z1], [w / 2, h, z1], [-w / 2, h, z1]);
   }
-  // 줄자: 1cm마다 눈금, 5cm마다 긴 눈금. 가운데에 숫자표를 답니다.
-  const size = Math.max(17, Math.min(26, W / 19));
-  const tape = (a, b, cm, text, bg, fg, lift, alpha) => {
+  // 치수선과 숫자
+  const size = Math.max(18, Math.min(30, W / 17)), font = (n) => `900 ${n}px ${css.fontFamily}`;
+  const write = (text, x, y, color, n) => { g.font = font(n); g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round"; const tw = g.measureText(text).width / 2 + 10; x = Math.max(tw, Math.min(W - tw, x)); g.strokeStyle = "rgba(243,244,241,.9)"; g.lineWidth = 6; g.strokeText(text, x, y); g.fillStyle = color; g.fillText(text, x, y); };
+  const rule = (x1, y1, x2, y2, color, tick) => { g.strokeStyle = color; g.lineWidth = 2; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); for (const [x, y] of [[x1, y1], [x2, y2]]) { g.moveTo(x, y - tick); g.lineTo(x, y + tick); } g.stroke(); };
+  const measure = (a, b, text, color, alpha) => {
     if (alpha <= 0.02) return; g.globalAlpha = Math.min(1, alpha);
-    const A0 = P(...a), B0 = P(...b), [x1, y1] = A0[0] < B0[0] ? A0 : B0, [x2, y2] = A0[0] < B0[0] ? B0 : A0, dx = x2 - x1, T = 11;
-    if (dx > 3) {
-      g.fillStyle = TAPE; g.strokeStyle = INK; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x1, y1 - T); g.lineTo(x2, y2 - T); g.lineTo(x2, y2); g.lineTo(x1, y1); g.closePath(); g.fill(); g.stroke();
-      if (dx / cm > 2.4) { g.lineWidth = 1; g.beginPath(); for (let i = 1; i < cm; i++) { const x = x1 + dx * i / cm, y = y1 + (y2 - y1) * i / cm; g.moveTo(x, y); g.lineTo(x, y - (i % 5 ? 4 : 8)); } g.stroke(); }
-    }
-    g.font = `900 ${size}px ${css.fontFamily}`; g.textAlign = "center"; g.textBaseline = "middle";
-    const tw = g.measureText(text).width + 18, th = size * 1.5, x = Math.max(tw / 2 + 8, Math.min(W - tw / 2 - 8, (x1 + x2) / 2)), y = (y1 + y2) / 2 - T - lift - th / 2;
-    g.fillStyle = bg; g.fillRect(x - tw / 2, y - th / 2, tw, th); g.fillStyle = fg; g.fillText(text, x, y + 1);
-    g.globalAlpha = 1;
+    const [x1, y1] = P(...a), [x2, y2] = P(...b); rule(x1, y1 - 6, x2, y2 - 6, color, 5);
+    write(text, (x1 + x2) / 2, (y1 + y2) / 2 - 14 - size * 0.62, color, size); g.globalAlpha = 1;
   };
   const near = S < 0 ? -w / 2 : w / 2;
-  tape([-w / 2, h + 1.2, z0], [w / 2, h + 1.2, z0], w, `폭 ${n1(w)}cm`, "#fff", INK, 5, 1 - A * 1.8);
-  tape([near, h + 1.2, z0], [near, h + 1.2, z1], d, `깊이 ${n1(d)}cm`, TAPE, INK, 5, (A - 0.3) * 3);
-  if (A > 0.8) { // 남는 자리는 조리대 옆면에 적습니다
-    const [xa, ya] = P(near, -4.6, rest > 0 ? z1 : counter), [xb] = P(near, -4.6, rest > 0 ? counter : z1), text = rest > 0 ? `남는 자리 ${n1(rest)}cm` : `${n1(-rest)}cm 튀어나옴`, bad = rest < 10;
-    g.globalAlpha = Math.min(1, (A - 0.8) * 5); g.strokeStyle = bad ? RED : "#fff"; g.lineWidth = 3; g.beginPath(); g.moveTo(xa, ya + 1); g.lineTo(xa, ya + 9); g.lineTo(xb, ya + 9); g.lineTo(xb, ya + 1); g.stroke();
-    g.font = `900 ${size * 0.9}px ${css.fontFamily}`; g.textAlign = "center"; g.textBaseline = "middle";
-    const tw = g.measureText(text).width + 16, x = Math.max(tw / 2 + 8, Math.min(W - tw / 2 - 8, (xa + xb) / 2)), y = ya + 12 + size * 0.7;
-    g.fillStyle = bad ? RED : "#fff"; g.fillRect(x - tw / 2, y - size * 0.68, tw, size * 1.36); g.fillStyle = bad ? "#fff" : INK; g.fillText(text, x, y + 1); g.globalAlpha = 1;
+  measure([-w / 2, h + 1.2, z0], [w / 2, h + 1.2, z0], `폭 ${n1(w)}cm`, INK, 1 - A * 1.8);
+  measure([near, h + 1.2, z0], [near, h + 1.2, z1], `깊이 ${n1(d)}cm`, RED, (A - 0.3) * 3);
+  if (A > 0.8) { // 남는 자리는 조리대 아래에, 벽에는 벽이라고 적습니다
+    g.globalAlpha = Math.min(1, (A - 0.8) * 5);
+    const [xa, ya] = P(near, -5.4, rest > 0 ? z1 : counter), [xb] = P(near, -5.4, rest > 0 ? counter : z1), color = rest < ROOM ? RED : INK;
+    rule(xa, ya + 6, xb, ya + 6, color, 5); write(rest > 0 ? `남는 자리 ${n1(rest)}cm` : `${n1(-rest)}cm 튀어나옴`, (xa + xb) / 2, ya + 16 + size * 0.6, color, size * 0.88);
+    const [xw, yw] = P(near, 26, -2.5); g.font = `600 14px ${css.fontFamily}`; g.textAlign = "center"; g.fillStyle = "#62665f"; g.fillText("벽", xw, yw); g.globalAlpha = 1;
   }
   // 처음 한 번, 돌릴 수 있다는 화살표를 정수기 둘레에 그립니다.
   if (!touched) {
@@ -69,7 +63,7 @@ function draw() {
     for (const s of [-1, 1]) {
       const a0 = Math.PI / 2 - s * 0.66, a1 = Math.PI / 2 - s * 1.62, x = cx + rx * Math.cos(a1), y = cy + ry * Math.sin(a1);
       g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, a0, a1, s > 0); g.moveTo(x - 8, y + 9); g.lineTo(x, y - 1); g.lineTo(x + 8, y + 9);
-      g.lineCap = g.lineJoin = "round"; g.strokeStyle = INK; g.lineWidth = 9; g.stroke(); g.strokeStyle = TAPE; g.lineWidth = 4.5; g.stroke();
+      g.lineCap = g.lineJoin = "round"; g.strokeStyle = "#fff"; g.lineWidth = 8; g.stroke(); g.strokeStyle = INK; g.lineWidth = 3; g.stroke();
     }
     g.lineCap = "butt";
   }
@@ -108,7 +102,7 @@ function checkCup() {
 // [큰 글씨, 설명]
 function verdict() {
   const rest = left(), out = `벽에서 ${gap}cm 띄우면 앞으로 ${n1(gap + p.d / 10)}cm까지 나옵니다. `;
-  if (!side()) return [`앞에서는 폭 ${n1(p.w / 10)}cm`, p.widthOnly ? `폭을 적은 AI 답 ${p.width}건 중 ${p.widthOnly}건은 여기까지만 말했습니다.` : "옆으로 돌리면 깊이가 보입니다."];
+  if (!side()) return [`앞에서는 폭 ${n1(p.w / 10)}cm`, p.widthOnly * 2 > p.width ? "폭을 알려 준 AI 답은 대부분 여기서 끝납니다. 옆으로 돌려 보세요." : "옆으로 돌리면 깊이가 보입니다."];
   if (rest < 0) return [`조리대 밖으로 ${n1(-rest)}cm`, out + "이 자리에는 놓을 수 없습니다."];
   const big = `앞에 ${n1(rest)}cm 남습니다`;
   if (rest < CUP) return [big, out + "컵을 놓으면 떨어집니다."];
@@ -128,15 +122,22 @@ function showFit() {
   const b = $("better"), show = side() && left() < ROOM && good.length > 0;
   b.hidden = !show; if (show) { b.dataset.id = good[0].id; b.textContent = `${good[0].name} 세워 보기 (앞에 ${n1(good[0].rest)}cm)`; }
 }
+function showA4() {
+  const { reach, sheets, more } = a4(p, gap);
+  $("a4say").innerHTML = `벽에 A4 긴 쪽을 ${sheets > 1 ? `${sheets}번 이어` : ""} 대세요. 그 끝에서 <b>${n1(more)}cm</b> 더 나온 곳이 정수기의 앞 끝입니다.`;
+  const total = Math.max(counter, reach) + 1, x = (v) => (v / total * 320).toFixed(1), sheet = Array.from({ length: sheets }, (_, i) => `<rect x="${x(i * 29.7)}" y="52" width="${x(29.7)}" height="34" class="s"/><text x="${x((i + 0.5) * 29.7)}" y="73">A4 29.7</text>`).join("");
+  $("a4pic").innerHTML = `<rect x="0" y="86" width="${x(counter)}" height="7" class="c"/><rect x="${x(gap)}" y="8" width="${x(p.d / 10)}" height="34" class="p"/><text x="${x(gap + p.d / 20)}" y="29">정수기</text>${sheet}<path d="M${x(reach)} 4V86" class="e"/><path d="M${x(sheets * 29.7)} 69H${x(reach)}" class="m"/><text x="${x(reach)}" y="73" class="r" dx="6">+${n1(more)}cm</text>`;
+}
 function update() {
   $("counterOut").textContent = `${counter}cm`; $("gapOut").textContent = `${gap}cm`;
+  for (const [id, v] of [["counter", counter], ["gap", gap]]) { const e = $(id); e.parentElement.style.setProperty("--p", `${(v - e.min) / (e.max - e.min) * 100}%`); }
   $("counter").value = counter; $("gap").value = gap; $("yaw").value = -yaw; $("yaw").setAttribute("aria-valuetext", `${Math.round(Math.abs(yaw))}도 돌림`);
   $("toFront").setAttribute("aria-pressed", !side()); $("toSide").setAttribute("aria-pressed", side());
   const [big, more] = verdict();
   if ($("big").textContent !== big) $("big").textContent = big;
   if ($("more").textContent !== more) $("more").textContent = more;
   $("verdict").classList.toggle("bad", side() && left() < ROOM);
-  showFit();
+  showFit(); showA4();
   checkCup(); draw();
 }
 $("toFront").onclick = () => { touched = true; turnTo(0); };
@@ -182,7 +183,7 @@ function choose(id) {
   p = D.products.find((x) => x.id === id); shade = 0; touched = true;
   for (const x of $("lineup").querySelectorAll("a")) x === a ? x.setAttribute("aria-current", "true") : x.removeAttribute("aria-current");
   $("claim").innerHTML = p.claim; $("src").innerHTML = `<a href="${p.gr}">GenRank.com에서 ${p.name} 보기</a>, 측정 주 ${D.span}`;
-  $("quotes").innerHTML = '<button id="load">AI 답 원문 보기</button>'; $("load").onclick = quotes;
+  $("quotes").innerHTML = '<button id="load">이 정수기를 추천한 AI 답 더 읽기</button>'; $("load").onclick = quotes;
   document.querySelector("h1").className = "name"; document.querySelector("h1").innerHTML = `${p.name},<br>옆에서 보면?`; $("sub").textContent = `폭 ${n1(p.w / 10)}cm, 높이 ${n1(p.h / 10)}cm`;
   cv.setAttribute("aria-label", `${p.name}, 폭 ${n1(p.w / 10)}cm, 깊이 ${n1(p.d / 10)}cm`); swatches(); update();
 }
@@ -212,7 +213,7 @@ async function quotes() {
     for (const q of list) {
       const el = document.createElement("blockquote"), a = document.createElement("a"), t = document.createElement("p"), m = document.createElement("p");
       t.textContent = `“${q.quote}”`; m.className = "src";
-      m.append(`${q.ai}, 측정 주 ${q.week}. ${q.depth ? "깊이도 말함" : "깊이는 말하지 않음"}. `); a.href = `https://www.genrank.com/ko-kr/q/${q.slug}`; a.textContent = q.question; m.append(a);
+      m.append(`${q.ai}, 측정 주 ${q.week}. ${q.depth ? "깊이도 알려 줌" : "깊이는 안 알려 줌"}. `); a.href = `https://www.genrank.com/ko-kr/q/${q.slug}`; a.textContent = q.question; m.append(a);
       if (!q.depth) el.className = "miss"; el.append(t, m); box.append(el);
     }
   } catch { say("AI 답을 부르지 못했습니다. 위의 크기 계산은 그대로 쓸 수 있어요.", true); }

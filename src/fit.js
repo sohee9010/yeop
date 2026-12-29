@@ -7,3 +7,10 @@ export function fit(products, counter, gap) {
   // 하나도 안 맞을 때 알려 줄, 가장 짧은 제품이 들어가는 최소 조리대 깊이
   return { all, good: all.filter((x) => x.rest >= ROOM), need: tidy(counter - all[0].rest + ROOM) };
 }
+
+// A4 긴 쪽(29.7cm)으로 재기: 벽에서 앞 끝까지 몇 장이고 몇 cm가 남는지
+export const A4 = 29.7;
+export function a4(p, gap) {
+  const reach = tidy(gap + p.d / 10), sheets = Math.floor(reach / A4);
+  return { reach, sheets, more: tidy(reach - sheets * A4) };
+}
