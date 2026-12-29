@@ -1,4 +1,5 @@
 import { createScene } from "./scene.js";
+import { ROOM, fit } from "./fit.js";
 const $ = (id) => document.getElementById(id);
 const D = JSON.parse($("data").textContent);
 const up = document.body.dataset.up;
@@ -115,6 +116,18 @@ function verdict() {
   if (rest < 25) return [big, out + "컵은 놓고, 도마는 옆자리를 써야 합니다."];
   return [big, out + "작은 도마까지 놓입니다."];
 }
+function showFit() {
+  const { all, good, need } = fit(D.products, counter, gap);
+  $("fitHead").textContent = good.length === all.length ? `우리 집에 ${all.length}개 모두 맞습니다` : good.length ? `우리 집에 맞는 정수기 ${good.length}개` : "맞는 정수기가 없습니다";
+  $("fitNote").textContent = good.length ? `조리대 ${counter}cm, 벽 틈 ${gap}cm에서 앞에 ${ROOM}cm 이상 남는 것을 셌습니다.` : `가장 짧은 ${all[0].name}도 조리대가 ${n1(need)}cm는 되어야 컵 놓을 ${ROOM}cm가 남습니다.`;
+  for (const x of all) {
+    const a = $("lineup").querySelector(`[data-id="${x.id}"]`), ok = x.rest >= ROOM;
+    a.classList.toggle("no", !ok); a.querySelector("em").textContent = x.rest >= 0 ? `앞에 ${n1(x.rest)}cm` : `${n1(-x.rest)}cm 넘침`;
+  }
+  // 지금 정수기가 안 맞으면 바로 바꿔 세울 것을 권합니다.
+  const b = $("better"), show = side() && left() < ROOM && good.length > 0;
+  b.hidden = !show; if (show) { b.dataset.id = good[0].id; b.textContent = `${good[0].name} 세워 보기 (앞에 ${n1(good[0].rest)}cm)`; }
+}
 function update() {
   $("counterOut").textContent = `${counter}cm`; $("gapOut").textContent = `${gap}cm`;
   $("counter").value = counter; $("gap").value = gap; $("yaw").value = -yaw; $("yaw").setAttribute("aria-valuetext", `${Math.round(Math.abs(yaw))}도 돌림`);
@@ -122,7 +135,8 @@ function update() {
   const [big, more] = verdict();
   if ($("big").textContent !== big) $("big").textContent = big;
   if ($("more").textContent !== more) $("more").textContent = more;
-  $("verdict").classList.toggle("bad", side() && left() < 10);
+  $("verdict").classList.toggle("bad", side() && left() < ROOM);
+  showFit();
   checkCup(); draw();
 }
 $("toFront").onclick = () => { touched = true; turnTo(0); };
@@ -163,15 +177,20 @@ function swatches() {
     b.onclick = () => { shade = i; for (const [j, x] of [...box.children].entries()) x.setAttribute("aria-pressed", j === i); $("colorName").textContent = name; draw(); }; box.append(b);
   });
 }
-$("lineup").addEventListener("click", (e) => {
-  const a = e.target.closest("a"); if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
-  e.preventDefault(); p = D.products.find((x) => x.id === a.dataset.id); shade = 0; touched = true;
+function choose(id) {
+  const a = $("lineup").querySelector(`[data-id="${id}"]`);
+  p = D.products.find((x) => x.id === id); shade = 0; touched = true;
   for (const x of $("lineup").querySelectorAll("a")) x === a ? x.setAttribute("aria-current", "true") : x.removeAttribute("aria-current");
   $("claim").innerHTML = p.claim; $("src").innerHTML = `<a href="${p.gr}">GenRank.com에서 ${p.name} 보기</a>, 측정 주 ${D.span}`;
   $("quotes").innerHTML = '<button id="load">AI 답 원문 보기</button>'; $("load").onclick = quotes;
   document.querySelector("h1").className = "name"; document.querySelector("h1").innerHTML = `${p.name},<br>옆에서 보면?`; $("sub").textContent = `폭 ${n1(p.w / 10)}cm, 높이 ${n1(p.h / 10)}cm`;
   cv.setAttribute("aria-label", `${p.name}, 폭 ${n1(p.w / 10)}cm, 깊이 ${n1(p.d / 10)}cm`); swatches(); update();
+}
+$("lineup").addEventListener("click", (e) => {
+  const a = e.target.closest("a"); if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault(); choose(a.dataset.id);
 });
+$("better").onclick = (e) => { choose(e.currentTarget.dataset.id); const a = $("lineup").querySelector("[aria-current]"); $("lineup").scrollLeft = a.offsetLeft - 20; $("toSide").focus({ preventScroll: true }); };
 swatches();
 { const l = $("lineup"), a = l.querySelector("[aria-current]"); if (a) l.scrollLeft = a.offsetLeft - 20; }
 

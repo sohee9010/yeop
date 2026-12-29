@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { analyze, answerSays, readSizes } from "../src/analyze.mjs";
+import { fit } from "../src/fit.js";
 const products = JSON.parse(readFileSync(new URL("../data/products.json", import.meta.url)));
 
 test("크기 읽기", () => {
@@ -41,4 +42,18 @@ test("이름표가 붙은 곱 표기와 영어 깊이도 깊이로 센다", () =
   assert.deepEqual(readSizes("가로 16 × 깊이 36.8 × 높이 38.5cm라"), { width: 16, depth: 36.8, triple: false });
   assert.equal(readSizes("width 20cm, depth 43cm, 0.42kg").depth, 43);
   assert.equal(readSizes("폭·깊이 확인 (예: 코웨이 아이콘3 16cm)").triple, false);
+});
+
+test("조리대에 맞는 정수기", () => {
+  const list = [{ id: "a", name: "A", d: 340 }, { id: "b", name: "B", d: 505 }];
+  assert.deepEqual(fit(list, 60, 5).good.map((x) => x.id), ["a"]);
+  assert.equal(fit(list, 60, 5).all[1].rest, 4.5);
+  assert.deepEqual(fit(list, 40, 5).good, []);
+  assert.equal(fit(list, 40, 5).need, 49);
+  assert.equal(fit(list, 49, 5).good.length, 1);
+});
+test("AI별로 셈", () => {
+  const says = (model_id, response_text) => ({ model_id, status: "ok", response_text });
+  const r = { week_start: "2026-12-27", question: { slug: "q", text: "?" }, models: [{ model_id: "m1", name: "하나" }, { model_id: "m2", name: "둘" }], responses: [says("m1", "폭 18cm, 깊이 34cm"), says("m2", "폭 18cm로 좁아요"), says("m2", "좁아요")] };
+  assert.deepEqual(analyze([r], products).byAi, [{ ai: "둘", all: 2, width: 1, widthOnly: 1 }, { ai: "하나", all: 1, width: 1, widthOnly: 0 }]);
 });

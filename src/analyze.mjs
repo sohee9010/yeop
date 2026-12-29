@@ -70,7 +70,8 @@ export function analyze(results, products) {
     for (const a of r.responses ?? []) {
       if (a.status !== "ok" || !a.response_text) continue;
       const text = clean(a.response_text);
-      answers.push({ week: r.week_start, slug: r.question.slug, ...answerSays(text) });
+      const says = answerSays(text), ai = ais[a.model_id] ?? a.model_id;
+      answers.push({ week: r.week_start, slug: r.question.slug, ai, ...says });
       for (const p of products)
         for (const e of a.entities ?? []) if (new RegExp(p.match, "i").test(e.name)) ((names[p.id] ??= {})[e.slug] = (names[p.id][e.slug] ?? 0) + 1);
       const parts = splitByProduct(text, products);
@@ -84,7 +85,7 @@ export function analyze(results, products) {
         rows.push({
           id, width, depth,
           week: r.week_start, slug: r.question.slug, question: r.question.text,
-          ai: ais[a.model_id] ?? a.model_id,
+          ai, missed: says.width && !says.depth,
           quote: excerpt(list[i]),
         });
       }
@@ -97,5 +98,8 @@ export function analyze(results, products) {
   const slugs = Object.fromEntries(Object.entries(names).map(([id, c]) => [id, Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]]));
   const byProduct = Object.fromEntries(products.map((p) => [p.id, count(rows.filter((x) => x.id === p.id))]));
   const tally = (list) => { const w = list.filter((x) => x.width); return { all: list.length, width: w.length, widthOnly: w.filter((x) => !x.depth).length }; };
-  return { rows, answers, tally, slugs, total: tally(answers), byProduct };
+  // AI마다 폭을 말한 답 가운데 깊이를 빠뜨린 비율. 많이 빠뜨린 순서
+  const byAi = [...new Set(answers.map((x) => x.ai))].map((ai) => ({ ai, ...tally(answers.filter((x) => x.ai === ai)) })).filter((x) => x.width)
+    .sort((x, y) => y.widthOnly / y.width - x.widthOnly / x.width || y.width - x.width);
+  return { rows, answers, tally, byAi, slugs, total: tally(answers), byProduct };
 }
