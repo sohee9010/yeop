@@ -19,8 +19,10 @@ export function readSizes(text) {
 }
 
 // 답을 제품 이름이 나온 자리에서 끊어, 다음 제품이 나오기 전까지를 그 제품 이야기로 봅니다.
+// 크기를 모르는 다른 제품 이름도 끊는 자리로 써서, 그 제품의 폭이 앞 제품에 붙지 않게 합니다.
+const OTHERS = /MEGA\s*ICE|메가\s*아이스|원코크|퓨리케어|비스포크|슬림원|리비온|퓨온|아이콘\s*(?:정수기\s*)?프로|제로\s*100|투워터|스스로\s*(?:직수|정수기)/gi;
 export function splitByProduct(text, products) {
-  const hits = [];
+  const hits = [...text.matchAll(OTHERS)].map((m) => ({ id: null, at: m.index }));
   for (const p of products)
     for (const m of text.matchAll(new RegExp(p.match, "gi"))) hits.push({ id: p.id, at: m.index });
   const all = hits.sort((a, b) => a.at - b.at);
@@ -28,6 +30,7 @@ export function splitByProduct(text, products) {
   const keep = all.filter((h, i) => !(i && all[i - 1].id === h.id && h.at - all[i - 1].at < 45));
   const parts = {};
   keep.forEach((h, i) => {
+    if (!h.id) return;
     let end = Math.min(keep[i + 1]?.at ?? text.length, h.at + 420);
     const br = text.lastIndexOf("\n", end); // 다음 제품 이름 앞의 브랜드명이 딸려 오지 않게 줄에서 끊습니다.
     if (keep[i + 1] && br > h.at + 5) end = br;
@@ -77,7 +80,7 @@ export function analyze(results, products) {
       const parts = splitByProduct(text, products);
       for (const [id, list] of Object.entries(parts)) {
         // 실제 폭과 크게 다른 숫자는 뒤에 이어진 다른 제품의 크기로 보고 버립니다.
-        const near = (w) => w >= spec[id] - 2 && w <= spec[id] + 3;
+        const near = (w) => Math.abs(w - spec[id]) <= 1;
         const sizes = list.map(readSizes).map((s) => (s.width && !near(s.width) ? { width: null, depth: null } : s));
         const width = sizes.find((s) => s.width)?.width ?? null;
         const depth = sizes.find((s) => s.depth)?.depth ?? null;

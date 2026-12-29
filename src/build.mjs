@@ -64,13 +64,13 @@ ${data ? `<script type="application/json" id="data">${JSON.stringify(data).repla
   // 폭을 알려 준 답이 둘로 어떻게 갈리는지 보여 주는 막대
   const split = (miss, all) => `<div class="split" style="--m:${(miss / all * 100).toFixed(1)}%"><p class="m"><b>${miss}개</b> 폭만 알려 줌</p>${all > miss ? `<p><b>${all - miss}개</b> 깊이도 알려 줌</p>` : ""}</div>`;
   // 답 원문에서 폭을 말한 문장 하나만 떼어 옵니다. 고치지 않고 자르기만 합니다.
-  const bite = (quote) => quote.split(/\s·\s|…|(?<=[.!?])\s/).map((t) => t.replace(/^[^“”]{0,12}:\s*/, "").trim()).filter((t) => /(폭|너비|가로)[^\d]{0,14}\d/.test(t) && t.length > 14 && t.length < 110 && !/^[)\]]/.test(t))[0];
+  const bite = (quote) => quote.split(/\s·\s|…|(?<=[.!?])\s/).map((t) => t.replace(/^[^“”]{0,12}:\s*/, "").trim()).filter((t) => /(폭|너비|가로)[^\d]{0,14}\d/.test(t) && t.length > 14 && t.length < 110 && /(다|요|함|음|남|cm|mm)[.!]?$/.test(t) && !/제품들|모델들/.test(t) && !/^[)\]]/.test(t))[0];
   const sample = (p) => a.rows.filter((r) => r.id === p.id && r.missed && r.width && !r.depth).sort((x, y) => y.week.localeCompare(x.week)).map((r) => ({ ...r, line: bite(r.quote) })).filter((r) => r.line).sort((x, y) => Math.abs(x.line.length - 42) - Math.abs(y.line.length - 42))[0];
   const claim = (p) => {
     const q = sample(p);
     const chat = q ? `<div class="chat"><p class="q">${esc(q.question)}</p><p class="a">${esc(q.line)}</p><p class="who">${esc(q.ai)}의 ${esc(p.name)} 소개. <a href="${GR}/q/${q.slug}">GenRank.com, 측정 주 ${q.week}</a></p></div><p class="punch">깊이가 ${c1(p.d)}cm라는 말은 없었습니다.</p>` : "";
     if (!p.width) return `<p>이 정수기를 추천한 AI 답 ${p.mentions}개에는 폭도 깊이도 없었습니다.</p>`;
-    return `${chat}<p>이 정수기의 폭을 알려 준 AI 답은 모두 ${p.width}개입니다. ${p.widthOnly ? `그중 ${p.widthOnly}개는 깊이를 알려 주지 않았습니다.` : "모두 깊이도 알려 줬습니다."}</p>${split(p.widthOnly, p.width)}`;
+    return `${chat}<p>이 정수기의 폭을 알려 준 AI 답은 모두 ${p.width}개입니다. ${p.widthOnly ? `그중 ${p.widthOnly}개는 깊이를 알려 주지 않았습니다.` : "모두 깊이도 알려 줬습니다."}</p>${p.widthOnly ? split(p.widthOnly, p.width) : ""}`;
   };
   const src = (p) => `<a href="${grProduct(p)}">GenRank.com에서 ${esc(p.name)} 보기</a>, 측정 주 ${span}`;
 

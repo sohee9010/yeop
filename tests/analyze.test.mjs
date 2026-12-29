@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { analyze, answerSays, readSizes } from "../src/analyze.mjs";
+import { analyze, answerSays, readSizes, splitByProduct } from "../src/analyze.mjs";
 import { a4, fit } from "../src/fit.js";
 const products = JSON.parse(readFileSync(new URL("../data/products.json", import.meta.url)));
 
@@ -60,4 +60,8 @@ test("AI별로 셈", () => {
 test("A4로 재기", () => {
   assert.deepEqual(a4({ d: 368 }, 5), { reach: 41.8, sheets: 1, more: 12.1 });
   assert.deepEqual(a4({ d: 504.8 }, 12), { reach: 62.5, sheets: 2, more: 3.1 });
+});
+test("다른 제품의 폭을 앞 제품에 붙이지 않음", () => {
+  const parts = splitByProduct("코웨이 아이콘 얼음정수기 미니는 작습니다. SK MEGA ICE mini는 폭이 195mm입니다.", products);
+  assert.equal(readSizes(parts["coway-ice-mini"].join(" ")).width, null);
 });
