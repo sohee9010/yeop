@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { analyze, answerSays, readSizes, splitByProduct } from "../src/analyze.mjs";
+import { depthSaid, analyze, answerSays, readSizes, splitByProduct } from "../src/analyze.mjs";
 import { a4, fit, swap } from "../src/fit.js";
 const products = JSON.parse(readFileSync(new URL("../data/products.json", import.meta.url)));
 
@@ -80,4 +80,15 @@ test("주별, 질문별로 나눠 세어도 전체와 맞는다", () => {
   const a = analyze([one("2026-12-20", "s", "원룸용 소형 추천", "폭 16cm, 깊이 36cm"), one("2026-12-27", "s", "원룸용 소형 추천", "폭 16cm"), one("2026-12-27", "o", "직수형 추천", "폭 18cm")], []);
   assert.deepEqual(a.byWeek, [{ week: "2026-12-27", all: 2, width: 2, widthOnly: 2 }, { week: "2026-12-20", all: 1, width: 1, widthOnly: 0 }]);
   assert.deepEqual(a.asked, { space: { all: 2, width: 2, widthOnly: 1 }, other: { all: 1, width: 1, widthOnly: 1 } });
+});
+
+test("제조사 깊이와 맞는 답만 깊이 근거로 쓴다", () => {
+  const p = { id: "x", d: 368 }, rows = [{ id: "x", depth: 36.8, week: "2026-12-06" }, { id: "x", depth: 38.5, week: "2026-12-27" }, { id: "x", depth: null, week: "2026-12-27" }, { id: "y", depth: 36.8, week: "2026-12-27" }, { id: "x", depth: 37, week: "2026-12-13" }];
+  assert.deepEqual(depthSaid(rows, p).map((r) => r.week), ["2026-12-13", "2026-12-06"]);
+});
+
+test("이름표 없이 두 숫자만 적은 크기도 제조사 표기와 맞으면 읽는다", () => {
+  const p = [{ id: "m", w: 280, d: 545, match: "맥스" }], one = (t) => analyze([{ week_start: "2026-11-08", question: { slug: "s", text: "q" }, models: [], responses: [{ status: "ok", model_id: "m", response_text: t }] }], p).rows[0];
+  assert.equal(one("맥스는 크기가 28×54.5cm입니다").depth, 54.5);
+  assert.equal(one("맥스는 화면이 28×30cm입니다").depth, null);
 });

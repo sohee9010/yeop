@@ -53,6 +53,8 @@ input[type=range]{appearance:none;-webkit-appearance:none;background:none;cursor
 /* 정수기 고르기 */
 .choose{padding:42px 0 0}.choose h2{padding:0 var(--pad)}
 #fitNote{padding:6px var(--pad) 0;font-size:15px;color:var(--soft)}
+.verdict #from{margin-top:14px;min-height:0}.hush{list-style:none;padding:0;margin-top:18px}.hush li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:baseline;border-top:1px solid var(--line);padding:14px 0}.hush a{font-weight:600}.hush b{font-weight:900;font-size:26px;letter-spacing:-.03em;color:var(--red)}.hush span{grid-column:1/-1;font-size:14px;color:var(--soft)}.hush span a{font-weight:400}
+details{margin-top:14px}summary{cursor:pointer;font-weight:600;padding:12px 0}
 td small{display:block;font-weight:400;font-size:13px;color:var(--soft)}.askline{margin:12px 0 14px;font-weight:600;font-size:18px;line-height:1.55}#askDone:not(:empty){margin-top:10px}#askDone+.src{margin-top:14px}section>h2+p{margin-top:10px}
 .kind{display:flex;gap:22px;padding:8px var(--pad) 0}.kind button{min-height:44px;padding:0;border:0;border-radius:0;background:none;color:var(--soft);font-size:15px}.kind [aria-pressed=true]{color:var(--ink);font-weight:900;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:7px}
 .lineup [hidden]{display:none}

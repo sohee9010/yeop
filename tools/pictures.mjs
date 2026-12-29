@@ -24,13 +24,13 @@ try {
     writeFileSync(at(`public/pic/${p.id}.webp`), Buffer.from(data.split(",")[1], "base64"));
   }
   for (const [name, path, head, size = 64] of [["main", "", "AI는 정수기<br>앞모습만<br>말했습니다"], ...products.map((p) => [p.id, `p/${p.id}/`, `${p.name},<br>옆에서 보면?`]),
-    ["ai", "", "깊이를 잘<br>안 알려 주는<br>AI"], ["all", "", "깊이가 짧은<br>정수기부터"], ...questions.map((q) => [`q-${q.slug}`, "", `“${q.text}”`, 48])]) {
+    ["ai", "", "깊이를 잘<br>안 알려 주는<br>AI"], ["all", "", "깊이가 짧은<br>정수기부터"], ...[["coway", "coway-icon3", "코웨이"], ["sk", "sk-plus", "SK매직"], ["cuckoo", "cuckoo-mini100", "쿠쿠"], ["chungho", "chungho-lovelytree", "청호나이스"], ["hyundai", "hyundai-myfit", "현대큐밍"]].map(([b, id, n]) => [`b-${b}`, `p/${id}/`, `${n} 정수기,<br>깊이는<br>몇 cm?`]), ...questions.map((q) => [`q-${q.slug}`, "", `“${q.text}”`, 48])]) {
     await cmd("Page.navigate", { url: `${site}${path}?c=60&g=5` }); await wait(900);
     await js(`(()=>{const s=document.querySelector(".scene");document.body.append(s);for(const e of [...document.body.children])if(e!==s)e.style.display="none";s.style.cssText="position:fixed;inset:0;height:630px;min-height:0";for(const c of s.querySelectorAll("canvas"))c.style.cssText="left:400px;width:800px";
       document.body.style.background="#f3f4f1";for(const q of [".turn","#sound"])document.querySelector(q).style.display="none";const y=document.getElementById("say");y.innerHTML=${JSON.stringify(`<h1 style="font-size:${size}px;word-break:keep-all">${head}</h1>`)};y.style.cssText="left:56px;right:auto;top:0;width:430px;height:0;padding-top:0";y.firstChild.style.marginTop="56px"})()`);
     await wait(400);
     writeFileSync(at(`public/og/${name}.png`), Buffer.from((await cmd("Page.captureScreenshot")).data, "base64"));
   }
-  console.log(`그림 ${products.length * 2 + 3 + questions.length}장을 뽑았습니다.`);
+  console.log(`그림 ${products.length * 2 + 8 + questions.length}장을 뽑았습니다.`);
   await cmd("Browser.close");
 } finally { chrome.kill(); }

@@ -63,12 +63,22 @@ function excerpt(text) {
   return s.slice(0, cut) + "…";
 }
 
+// 답에 적힌 깊이 가운데 제조사 표기와 1cm 안으로 맞는 것. 최근 답이 먼저 옵니다.
+// 크기를 폭×높이×깊이 순서로 적은 답은 둘째 숫자가 높이라서 여기서 걸러집니다.
+export const depthSaid = (rows, p) => rows.filter((r) => r.id === p.id && r.depth && Math.abs(r.depth - p.d / 10) <= 1).sort((x, y) => y.week.localeCompare(x.week));
+
 const SPACE = /소형|원룸|좁은|작은|슬림|공간/;
 export function analyze(results, products) {
   const rows = [];
   const answers = [];
   const names = {};
-  const spec = Object.fromEntries(products.map((p) => [p.id, p.w / 10]));
+  const spec = Object.fromEntries(products.map((p) => [p.id, p.w / 10])), deep = Object.fromEntries(products.map((p) => [p.id, p.d / 10]));
+  // “28×54.5cm”처럼 이름표 없이 두 숫자만 곱해 적은 크기. 폭과 깊이가 모두 제조사 표기와 맞을 때만 그 제품 것으로 봅니다.
+  const bare = (text, id) => {
+    const m = text.match(PAIR); if (!m) return null;
+    const [width, depth] = [cm(m[1]), cm(m[2])];
+    return Math.abs(width - spec[id]) <= 1 && Math.abs(depth - deep[id]) <= 1 ? { width, depth } : null;
+  };
   for (const r of results) {
     const ais = Object.fromEntries((r.models ?? []).map((m) => [m.model_id, m.name]));
     for (const a of r.responses ?? []) {
@@ -82,7 +92,7 @@ export function analyze(results, products) {
       for (const [id, list] of Object.entries(parts)) {
         // 실제 폭과 크게 다른 숫자는 뒤에 이어진 다른 제품의 크기로 보고 버립니다.
         const near = (w) => Math.abs(w - spec[id]) <= 1;
-        const sizes = list.map(readSizes).map((s) => (s.width && !near(s.width) ? { width: null, depth: null } : s));
+        const sizes = list.map((t) => { const s = readSizes(t); return s.width || s.depth ? s : bare(t, id) ?? s; }).map((s) => (s.width && !near(s.width) ? { width: null, depth: null } : s));
         const width = sizes.find((s) => s.width)?.width ?? null;
         const depth = sizes.find((s) => s.depth)?.depth ?? null;
         const i = Math.max(0, sizes.findIndex((s) => s.width));

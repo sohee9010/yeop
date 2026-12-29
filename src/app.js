@@ -183,7 +183,7 @@ function choose(id) {
   const a = $("lineup").querySelector(`[data-id="${id}"]`);
   p = D.products.find((x) => x.id === id); shade = 0; touched = true;
   for (const x of $("lineup").querySelectorAll("a")) x === a ? x.setAttribute("aria-current", "true") : x.removeAttribute("aria-current");
-  $("claim").innerHTML = p.claim; $("src").innerHTML = `<a href="${p.gr}">GenRank.com에서 ${p.name} 보기</a>, 측정 주 ${D.span}`;
+  $("claim").innerHTML = p.claim; $("from").innerHTML = p.from; $("src").innerHTML = `<a href="${p.gr}">GenRank.com에서 ${p.name} 보기</a>, 측정 주 ${D.span}`;
   $("quotes").innerHTML = '<button id="load">이 정수기를 추천한 AI 답 더 읽기</button>'; $("load").onclick = quotes;
   document.querySelector("h1").className = "name"; document.querySelector("h1").innerHTML = `${p.name},<br>옆에서 보면?`; $("sub").textContent = `폭 ${n1(p.w / 10)}cm, 높이 ${n1(p.h / 10)}cm`;
   cv.setAttribute("aria-label", `${p.name}, 폭 ${n1(p.w / 10)}cm, 깊이 ${n1(p.d / 10)}cm`); swatches(); update();
