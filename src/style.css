@@ -53,6 +53,9 @@ input[type=range]{appearance:none;-webkit-appearance:none;background:none;cursor
 /* 정수기 고르기 */
 .choose{padding:42px 0 0}.choose h2{padding:0 var(--pad)}
 #fitNote{padding:6px var(--pad) 0;font-size:15px;color:var(--soft)}
+td small{display:block;font-weight:400;font-size:13px;color:var(--soft)}.askline{margin:12px 0 14px;font-weight:600;font-size:18px;line-height:1.55}#askDone:not(:empty){margin-top:10px}#askDone+.src{margin-top:14px}section>h2+p{margin-top:10px}
+.kind{display:flex;gap:22px;padding:8px var(--pad) 0}.kind button{min-height:44px;padding:0;border:0;border-radius:0;background:none;color:var(--soft);font-size:15px}.kind [aria-pressed=true]{color:var(--ink);font-weight:900;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:7px}
+.lineup [hidden]{display:none}
 .lineup{display:flex;overflow-x:auto;gap:4px;padding:14px var(--pad) 0;scrollbar-width:none;overscroll-behavior-x:contain}.lineup::-webkit-scrollbar{display:none}
 .lineup a{flex:0 0 118px;text-decoration:none;font-size:14px;line-height:1.35}
 .lineup img{display:block;width:118px;height:118px;border-bottom:3px solid var(--line)}
@@ -102,6 +105,6 @@ th{font-size:13px;font-weight:600;color:var(--soft);text-align:left;padding-bott
 footer{margin-top:30px;padding:32px var(--pad) 44px;background:var(--stone);font-size:14px;color:var(--soft);display:grid;gap:10px}
 #sheet{display:none}
 @media(hover:hover){.lineup a:hover span,.qs a:hover,.top nav a:hover,td a:hover{text-decoration:underline}button:not(.main,#better,.turn button,#colors button,#sound,#print):hover{background:var(--stone)}}
-@media(max-width:599px){thead{display:none}tr{display:grid;grid-template-columns:1fr auto;border-top:1px solid var(--line);padding:16px 0;gap:0 12px}td{border:0;padding:0;white-space:normal}td:nth-child(2){font-size:15px;align-self:center}td.deep{width:auto;grid-column:1/-1;margin-top:8px}td:last-child{grid-column:1/-1;font-size:14px;color:var(--soft);margin-top:6px}td:last-child a:before{content:"폭만 말한 AI 답 "}}
+@media(max-width:599px){table{display:flex;flex-direction:column}caption{display:block;order:1}tbody{display:block}thead{display:none}tr{display:grid;grid-template-columns:minmax(0,1fr) auto;border-top:1px solid var(--line);padding:16px 0;gap:0 12px}td{border:0;padding:0;white-space:normal}td:first-child:not(.deep){white-space:normal}td:nth-child(2){font-size:15px;align-self:center}td.deep{width:auto;grid-column:1/-1;margin-top:8px}td:last-child{grid-column:1/-1;font-size:14px;color:var(--soft);margin-top:6px}td:last-child:not(.none) a:before{content:"폭만 말한 AI 답 "}}
 @media(min-width:900px){.tool{display:grid;grid-template-columns:minmax(0,1fr) 440px}.scene{height:calc(100svh - 52px);min-height:600px;position:sticky;top:0}.say{left:40px;top:28px}.say .when{font-size:16px}#sub{font-size:17px}#sound{right:18px;top:18px}.panel{--pad:32px;padding-bottom:20px}.lineup{flex-wrap:wrap;row-gap:18px}.top{padding:0 40px}}
 @media print{body>*:not(#sheet){display:none!important}#sheet{display:block}#sheet section{break-after:page;padding:0;margin:0}@page{size:A4;margin:5mm}}

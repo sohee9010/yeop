@@ -63,6 +63,7 @@ function excerpt(text) {
   return s.slice(0, cut) + "…";
 }
 
+const SPACE = /소형|원룸|좁은|작은|슬림|공간/;
 export function analyze(results, products) {
   const rows = [];
   const answers = [];
@@ -74,7 +75,7 @@ export function analyze(results, products) {
       if (a.status !== "ok" || !a.response_text) continue;
       const text = clean(a.response_text);
       const says = answerSays(text), ai = ais[a.model_id] ?? a.model_id;
-      answers.push({ week: r.week_start, slug: r.question.slug, ai, ...says });
+      answers.push({ week: r.week_start, slug: r.question.slug, question: r.question.text, ai, ...says });
       for (const p of products)
         for (const e of a.entities ?? []) if (new RegExp(p.match, "i").test(e.name)) ((names[p.id] ??= {})[e.slug] = (names[p.id][e.slug] ?? 0) + 1);
       const parts = splitByProduct(text, products);
@@ -104,5 +105,9 @@ export function analyze(results, products) {
   // AI마다 폭을 말한 답 가운데 깊이를 빠뜨린 비율. 많이 빠뜨린 순서
   const byAi = [...new Set(answers.map((x) => x.ai))].map((ai) => ({ ai, ...tally(answers.filter((x) => x.ai === ai)) })).filter((x) => x.width)
     .sort((x, y) => y.widthOnly / y.width - x.widthOnly / x.width || y.width - x.width);
-  return { rows, answers, tally, byAi, slugs, total: tally(answers), byProduct };
+  const byWeek = [...new Set(answers.map((x) => x.week))].sort().reverse().map((week) => ({ week, ...tally(answers.filter((x) => x.week === week)) }));
+  // 질문에 “소형·원룸·좁은”처럼 자리를 말했는지에 따라 깊이를 챙기는 정도가 달라지는지
+  const roomy = new Set(answers.filter((x) => SPACE.test(x.question ?? "")).map((x) => x.slug));
+  const asked = { space: tally(answers.filter((x) => roomy.has(x.slug))), other: tally(answers.filter((x) => !roomy.has(x.slug))) };
+  return { rows, answers, tally, byWeek, asked, byAi, slugs, total: tally(answers), byProduct };
 }

@@ -1,5 +1,5 @@
 import { createScene } from "./scene.js";
-import { ROOM, a4, fit } from "./fit.js";
+import { ROOM, a4, fit, swap } from "./fit.js";
 const $ = (id) => document.getElementById(id);
 const D = JSON.parse($("data").textContent);
 const up = document.body.dataset.up;
@@ -8,8 +8,10 @@ const url = new URL(location.href);
 const num = (v, lo, hi) => (v !== null && v !== "" && +v >= lo && +v <= hi ? +v : null);
 let p = D.products.find((x) => x.id === D.now);
 let counter = num(url.searchParams.get("c"), 40, 75) ?? num(store.get("counter"), 40, 75) ?? 60;
+const saved = counter;
 let gap = num(url.searchParams.get("g"), 0, 12) ?? num(store.get("gap"), 0, 12) ?? 5;
-let yaw = 0, touched = false, shade = 0;
+const back = !url.searchParams.has("c") && num(store.get("counter"), 40, 75) !== null; // 전에 조리대를 맞춘 적이 있는 사람
+let yaw = 0, touched = false, shade = 0, iceOnly = false;
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const n1 = (v) => (Math.round(v * 10) / 10).toString();
 const left = () => counter - gap - p.d / 10;
@@ -28,7 +30,7 @@ function draw() {
   const t = (yaw * Math.PI) / 180, f = 0.19, C = Math.cos(t), S = Math.sin(t), A = Math.abs(S), cf = Math.cos(f), sf = Math.sin(f);
   const w = p.w / 10, d = p.d / 10, h = p.h / 10, zMid = counter / 2, z0 = gap, z1 = gap + d, rest = counter - z1;
   // 제목 아래부터 앞·옆 단추 위까지에 들어가는 크기
-  const head = $("say").offsetTop + $("say").offsetHeight, k = Math.max(1.5, Math.min(W / 82, (H - head - 206) / (h + 5)));
+  const head = $("say").offsetTop + $("say").offsetHeight, k = Math.max(1.5, Math.min(W / 82, (H - head - 206) / (h + 4 + w * sf)));
   const ox = W / 2 + zMid * S * k, oy = H - 146 + zMid * C * sf * k * 0.2;
   const P = (x, y, z) => [ox + (x * C - z * S) * k, oy - (y * cf - (x * S + z * C - zMid * C) * sf) * k];
   scene.draw({ W, H, r, C, S, cf, sf, k, ox, oy, w, d, h, counter, gap, look: p.look, color: p.look.colors[shade][1], cup: { show: cup.state !== "gone", y: cup.y, z: z1 + CUP + cup.push, tilt: cup.tilt, ground: cup.state === "stand" ? 1 : 0 } });
@@ -52,7 +54,8 @@ function draw() {
   };
   const near = S < 0 ? -w / 2 : w / 2;
   measure([-w / 2, h + 1.2, z0], [w / 2, h + 1.2, z0], `폭 ${n1(w)}cm`, INK, 1.6 - A * 4);
-  measure([near, h + 1.2, z0], [near, h + 1.2, z1], `깊이 ${n1(d)}cm`, RED, (A - 0.4) * 5);
+  const over = h + 1.2 + w * sf * A ** 4; // 옆에서는 윗면 뒤쪽이 위로 보이므로 그만큼 올립니다
+  measure([near, over, z0], [near, over, z1], `깊이 ${n1(d)}cm`, RED, (A - 0.4) * 5);
   if (A > 0.8) { // 남는 자리는 조리대 아래에, 벽에는 벽이라고 적습니다
     g.globalAlpha = Math.min(1, (A - 0.8) * 5);
     const [xa, ya] = P(near, -5.4, rest > 0 ? z1 : counter), [xb] = P(near, -5.4, rest > 0 ? counter : z1), color = rest < ROOM ? RED : INK;
@@ -103,21 +106,26 @@ function verdict() {
   return [big, out + "작은 도마까지 놓입니다."];
 }
 function showFit() {
-  const { all, good, need } = fit(D.products, counter, gap);
-  $("fitHead").textContent = good.length === all.length ? `우리 집에 ${all.length}개 모두 맞습니다` : good.length ? `우리 집에 맞는 정수기 ${good.length}개` : "맞는 정수기가 없습니다";
-  $("fitNote").textContent = good.length ? `조리대 ${counter}cm, 벽 틈 ${gap}cm에서 앞에 ${ROOM}cm 이상 남는 것을 셌습니다.` : `가장 짧은 ${all[0].name}도 조리대가 ${n1(need)}cm는 되어야 컵 놓을 ${ROOM}cm가 남습니다.`;
+  const list = D.products.filter((x) => !iceOnly || x.ice), { all, good, need } = fit(list, counter, gap), kind = iceOnly ? "얼음정수기" : "정수기";
+  $("fitHead").textContent = good.length ? `우리 집에 맞는 ${kind} ${good.length}개` : `맞는 ${kind}가 없습니다`;
+  $("fitNote").textContent = good.length ? `조리대 ${counter}cm, 벽 틈 ${gap}cm에서 앞에 ${ROOM}cm 이상 남는 것을 셌습니다.` : `${all.length > 1 ? "가장 짧은 " : ""}${all[0].name}도 조리대가 ${n1(need)}cm는 되어야 컵 놓을 ${ROOM}cm가 남습니다.`;
+  if (back && counter === saved) $("fitNote").textContent = `지난번에 맞춘 ${$("fitNote").textContent}`;
+  if (iceOnly) $("fitNote").textContent += ` 여기서 크기를 확인한 얼음정수기는 아직 ${all.length}개입니다.`;
+  for (const a of $("lineup").children) a.hidden = !all.some((x) => x.id === a.dataset.id);
+  for (const b of $("kind").children) b.setAttribute("aria-pressed", (b.dataset.ice === "1") === iceOnly);
   for (const x of all) {
     const a = $("lineup").querySelector(`[data-id="${x.id}"]`), ok = x.rest >= ROOM;
     a.classList.toggle("no", !ok); a.querySelector("em").textContent = x.rest >= 0 ? `앞에 ${n1(x.rest)}cm` : `${n1(-x.rest)}cm 넘침`;
   }
-  // 지금 정수기가 안 맞으면 바로 바꿔 세울 것을 권합니다.
-  const b = $("better"), show = side() && left() < ROOM && good.length > 0;
-  b.hidden = !show; if (show) { b.dataset.id = good[0].id; b.textContent = `${good[0].name} 세워 보기 (앞에 ${n1(good[0].rest)}cm)`; }
+  // 지금 정수기가 안 맞으면 같은 종류에서 바꿔 세울 것을 권합니다.
+  const b = $("better"), { same, plain } = swap(D.products, p, counter, gap);
+  b.hidden = !side() || !(same || plain); b.dataset.id = same?.id ?? "";
+  if (!b.hidden) b.textContent = same ? `${same.name} 세워 보기 (앞에 ${n1(same.rest)}cm)` : `얼음이 없어도 되면 ${plain}개가 맞습니다`;
 }
 function showA4() {
   const { reach, sheets, more } = a4(p, gap);
   $("a4say").innerHTML = `벽에 A4 긴 쪽을 ${sheets > 1 ? `${sheets}번 이어` : ""} 대세요. 그 끝에서 <b>${n1(more)}cm</b> 더 나온 곳이 정수기의 앞 끝입니다.`;
-  const total = Math.max(counter, reach) + 1, x = (v) => (v / total * 320).toFixed(1), sheet = Array.from({ length: sheets }, (_, i) => `<rect x="${x(i * 29.7)}" y="52" width="${x(29.7)}" height="34" class="s"/><text x="${x((i + 0.5) * 29.7)}" y="73">A4 29.7</text>`).join("");
+  const total = Math.max(counter + 1, reach + 12), x = (v) => (v / total * 320).toFixed(1), sheet = Array.from({ length: sheets }, (_, i) => `<rect x="${x(i * 29.7)}" y="52" width="${x(29.7)}" height="34" class="s"/><text x="${x((i + 0.5) * 29.7)}" y="73">A4 29.7</text>`).join("");
   $("a4pic").innerHTML = `<rect x="0" y="86" width="${x(counter)}" height="7" class="c"/><rect x="${x(gap)}" y="8" width="${x(p.d / 10)}" height="34" class="p"/><text x="${x(gap + p.d / 20)}" y="29">정수기</text>${sheet}<path d="M${x(reach)} 4V86" class="e"/><path d="M${x(sheets * 29.7)} 69H${x(reach)}" class="m"/><text x="${x(reach)}" y="73" class="r" dx="6">+${n1(more)}cm</text>`;
 }
 function update() {
@@ -129,6 +137,7 @@ function update() {
   if ($("big").textContent !== big) $("big").textContent = big;
   if ($("more").textContent !== more) $("more").textContent = more;
   $("verdict").classList.toggle("bad", side() && left() < ROOM);
+  if ($("askText")) $("askText").textContent = `폭, 깊이, 높이를 모두 mm로 알려 줘. 깊이 ${counter}cm 조리대에 벽에서 ${gap}cm 띄워 놓으면 앞에 몇 cm가 남는지도 계산해 줘.`;
   showFit(); showA4();
   checkCup(); draw();
 }
@@ -183,7 +192,13 @@ $("lineup").addEventListener("click", (e) => {
   const a = e.target.closest("a"); if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
   e.preventDefault(); choose(a.dataset.id);
 });
-$("better").onclick = (e) => { choose(e.currentTarget.dataset.id); const a = $("lineup").querySelector("[aria-current]"); $("lineup").scrollLeft = a.offsetLeft - 20; $("toSide").focus({ preventScroll: true }); };
+for (const b of $("kind").children) b.onclick = () => { iceOnly = b.dataset.ice === "1"; $("lineup").scrollLeft = 0; showFit(); };
+$("better").onclick = (e) => {
+  const id = e.currentTarget.dataset.id;
+  if (!id) { iceOnly = false; showFit(); $("lineup").scrollLeft = 0; $("fitHead").scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" }); return; }
+  if (iceOnly && !D.products.find((x) => x.id === id).ice) iceOnly = false;
+  choose(id); const a = $("lineup").querySelector("[aria-current]"); $("lineup").scrollLeft = a.offsetLeft - 20; $("toSide").focus({ preventScroll: true });
+};
 swatches();
 { const l = $("lineup"), a = l.querySelector("[aria-current]"); if (a) l.scrollLeft = a.offsetLeft - 20; }
 
@@ -223,6 +238,7 @@ $("share").onclick = async () => {
   copy(`${text}\n${link()}`, "결과와 주소를 복사했습니다. 같이 쓸 사람에게 붙여 넣으세요.");
 };
 $("memo").onclick = () => copy(`[${p.name} ${p.model} 설치 문의]\n- 조리대 깊이: ${counter}cm\n- 제품 깊이: ${n1(p.d / 10)}cm\n1. 호스와 전원 때문에 벽에서 몇 cm 띄워야 하나요?\n2. 조리대에 구멍을 뚫지 않고 설치할 수 있나요?\n3. 필터는 앞에서 빼나요, 옆이나 뒤에서 빼나요?`, "질문 3개를 복사했습니다. 상담 창에 붙여 넣으세요.");
+if ($("ask")) $("ask").onclick = async () => { try { await navigator.clipboard.writeText($("askText").textContent); $("askDone").textContent = "복사했습니다. AI에게 물을 때 붙여 넣으세요."; } catch { prompt("길게 눌러 복사하세요", $("askText").textContent); } };
 $("print").onclick = () => {
   // A4 두 장에 실제 크기로 나눠 찍고 이어 붙입니다.
   const w = Math.min(p.w, 200), half = p.d / 2, part = (i) => `<section><svg width="${w}mm" height="${half}mm" viewBox="0 0 ${w} ${half}"><rect x=".5" y="${i ? -5 : 0.5}" width="${w - 1}" height="${half + 4.5}" fill="none" stroke="#000"/><path d="M0 ${i ? 0 : half}H${w}" stroke="#000" stroke-dasharray="4 3"/><text x="${w / 2}" y="${half / 2}" text-anchor="middle" font-size="9" font-weight="700">${i ? "앞쪽" : "벽쪽"}</text><text x="${w / 2}" y="${half / 2 + 11}" text-anchor="middle" font-size="5">${p.name} ${p.w}×${p.d}mm</text><path d="M10 ${half - 14}h100M10 ${half - 17}v6M110 ${half - 17}v6" stroke="#000"/><text x="60" y="${half - 17}" text-anchor="middle" font-size="4">이 선이 10cm인지 재 보세요 (인쇄 배율 100%)</text></svg></section>`;

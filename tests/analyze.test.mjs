@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { analyze, answerSays, readSizes, splitByProduct } from "../src/analyze.mjs";
-import { a4, fit } from "../src/fit.js";
+import { a4, fit, swap } from "../src/fit.js";
 const products = JSON.parse(readFileSync(new URL("../data/products.json", import.meta.url)));
 
 test("크기 읽기", () => {
@@ -64,4 +64,20 @@ test("A4로 재기", () => {
 test("다른 제품의 폭을 앞 제품에 붙이지 않음", () => {
   const parts = splitByProduct("코웨이 아이콘 얼음정수기 미니는 작습니다. SK MEGA ICE mini는 폭이 195mm입니다.", products);
   assert.equal(readSizes(parts["coway-ice-mini"].join(" ")).width, null);
+});
+
+test("얼음정수기 대신 얼음이 안 나오는 것을 권하지 않는다", () => {
+  const ice = { id: "ice", name: "ice", d: 435, ice: true }, ice2 = { id: "ice2", name: "ice2", d: 380, ice: true }, a = { id: "a", name: "a", d: 340, ice: false }, b = { id: "b", name: "b", d: 500, ice: false };
+  assert.deepEqual(swap([ice, a, b], ice, 55, 5), { same: null, plain: 1 });
+  assert.equal(swap([ice, ice2, a], ice, 55, 5).same.id, "ice2");
+  assert.equal(swap([ice, a, b], b, 55, 5).same.id, "a");
+  assert.deepEqual(swap([ice, a], ice, 60, 5), { same: null, plain: 0 });
+  assert.deepEqual(swap([ice, b], b, 40, 5), { same: null, plain: 0 });
+});
+
+test("주별, 질문별로 나눠 세어도 전체와 맞는다", () => {
+  const one = (week, slug, text, response_text) => ({ week_start: week, question: { slug, text }, models: [], responses: [{ status: "ok", model_id: "m", response_text }] });
+  const a = analyze([one("2026-12-20", "s", "원룸용 소형 추천", "폭 16cm, 깊이 36cm"), one("2026-12-27", "s", "원룸용 소형 추천", "폭 16cm"), one("2026-12-27", "o", "직수형 추천", "폭 18cm")], []);
+  assert.deepEqual(a.byWeek, [{ week: "2026-12-27", all: 2, width: 2, widthOnly: 2 }, { week: "2026-12-20", all: 1, width: 1, widthOnly: 0 }]);
+  assert.deepEqual(a.asked, { space: { all: 2, width: 2, widthOnly: 1 }, other: { all: 1, width: 1, widthOnly: 1 } });
 });

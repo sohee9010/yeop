@@ -110,7 +110,7 @@ function drawPanel(ui, color, ratio) {
   const g = cv.getContext("2d"), H = 100, W = H * ratio, [r0, g0, b0] = rgb(color);
   g.scale(512 / W, 512 / H);
   const ink = r0 * 0.3 + g0 * 0.59 + b0 * 0.11 > 0.8 ? "#7f8886" : "#ffffff";
-  const seg = { 0: "abcdef", 1: "bc", 2: "abged", 5: "afgcd" };
+  const seg = { 3: "abcdg", 0: "abcdef", 1: "bc", 2: "abged", 5: "afgcd" };
   const digits = (text, x, y, s, c = ink) => { g.strokeStyle = c; g.lineWidth = s * 0.13; g.lineCap = "round"; g.beginPath(); [...text].forEach((ch, i) => { const X = x + i * s * 0.85, w = s * 0.5, m = { a: [0, 0, w, 0], b: [w, 0, w, s / 2], c: [w, s / 2, w, s], d: [0, s, w, s], e: [0, s / 2, 0, s], f: [0, 0, 0, s / 2], g: [0, s / 2, w, s / 2] }; for (const k of seg[ch]) { const [a, b, e, f] = m[k]; g.moveTo(X + a, y + b); g.lineTo(X + e, y + f); } }); g.stroke(); };
   const ring = (x, y, r, c = ink, lw = 1.6) => { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); };
   const dot = (x, y, r, c = ink) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
@@ -128,6 +128,8 @@ function drawPanel(ui, color, ratio) {
   if (ui === "icon3") { digits("250", mid - 14, 22, 17); row(["hot", "drop", "ice", "cup"], 59, 4); ring(mid, 84, 7.5); }
   if (ui === "icon2") { digits("120", mid - 11, 27, 15); row(["hot", "drop", "ice", "cup"], 60, 4); dot(mid, 84, 3.4); }
   if (ui === "ice") { digits("120", mid - 11, 27, 15); row(["ice", "drop", "hot", "cup"], 58, 4); ring(mid, 82, 7); icon("drop", mid, 81, 3); }
+  if (ui === "icestd" || ui === "icemax") { digits("1230", mid - 13, 31, 9); row(["ice", "drop", "hot", "drop", "ice", "cup"], 56, 2.6, 0.125); if (ui === "icestd") ring(mid, 80, 3.4, ink, 1); else for (const x of [0.28, 0.72]) ring(W * x, 80, 4, ink, 1); }
+  if (ui === "megaice") { digits("120", mid - 7, 25, 10); icon("ice", W * 0.16, 28, 2.6); icon("cup", W * 0.84, 28, 2.6); row(["ice", "drop", "hot", "cup", "lock"], 57, 2.8, 0.16); dot(mid, 80, 1.8); }
   if (ui === "cuckoo") { icon("hot", W * 0.2, 25); digits("120", mid - 9, 18, 13); icon("cup", W * 0.8, 25); row(["cup", "drop", "ice", "lock"], 57, 4, 0.2); icon("drop", mid, 83, 5); }
   if (ui === "skplus") { g.fillStyle = "#16191a"; g.fillRect(mid - 27, 10, 54, 21); icon("ice", mid - 16, 18, 4, "#fff"); g.fillStyle = "#777"; g.fillRect(mid - 6, 13, 0.7, 15); digits("120", mid + 1, 14.5, 12, "#fff"); g.globalAlpha = 0.5; row(["ice", "drop", "hot", "cup"], 48, 3.5); g.globalAlpha = 1; g.strokeStyle = "#8ccbe6"; g.lineWidth = 1.8; g.beginPath(); g.roundRect(mid - 8, 69, 16, 16, 4); g.stroke(); }
   if (ui === "skmini") ring(mid, 27, 9, ink === "#ffffff" ? "#ffffff" : "#59636b", 1.8);
