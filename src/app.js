@@ -14,7 +14,7 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const n1 = (v) => (Math.round(v * 10) / 10).toString();
 const left = () => counter - gap - p.d / 10;
 
-/* ---------- 그림: 정수기는 scene.js가, 치수선과 화살표는 위에 겹친 캔버스가 그립니다. 단위는 cm ---------- */
+/* ---------- 그림: 정수기는 scene.js가, 치수선과 숫자는 위에 겹친 캔버스가 그립니다. 단위는 cm ---------- */
 const cv = $("scene"), g = cv.getContext("2d"), scene = createScene($("gl"));
 const INK = "#1f2321", RED = "#d23d1f", CUP = 4.2;
 const cup = { state: "stand", y: 0, tilt: 0, push: 0, t0: 0 };
@@ -41,31 +41,23 @@ function draw() {
   }
   // 치수선과 숫자
   const size = Math.max(18, Math.min(30, W / 17)), font = (n) => `900 ${n}px ${css.fontFamily}`;
-  const write = (text, x, y, color, n) => { g.font = font(n); g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round"; const tw = g.measureText(text).width / 2 + 10; x = Math.max(tw, Math.min(W - tw, x)); g.strokeStyle = "rgba(243,244,241,.9)"; g.lineWidth = 6; g.strokeText(text, x, y); g.fillStyle = color; g.fillText(text, x, y); };
+  const write = (text, x, y, color, n) => { g.font = font(n); g.textAlign = "center"; g.textBaseline = "middle"; const tw = g.measureText(text).width / 2 + 10; x = Math.max(tw, Math.min(W - tw, x)); g.fillStyle = color; g.fillText(text, x, y); };
   const rule = (x1, y1, x2, y2, color, tick) => { g.strokeStyle = color; g.lineWidth = 2; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); for (const [x, y] of [[x1, y1], [x2, y2]]) { g.moveTo(x, y - tick); g.lineTo(x, y + tick); } g.stroke(); };
   const measure = (a, b, text, color, alpha) => {
     if (alpha <= 0.02) return; g.globalAlpha = Math.min(1, alpha);
     const [x1, y1] = P(...a), [x2, y2] = P(...b); rule(x1, y1 - 6, x2, y2 - 6, color, 5);
-    write(text, (x1 + x2) / 2, (y1 + y2) / 2 - 14 - size * 0.62, color, size); g.globalAlpha = 1;
+    g.font = font(size); // 선이 기울면 글자 끝이 선에 닿지 않게 그만큼 더 올립니다.
+    const lift = Math.min(Math.abs(y2 - y1), Math.abs((y2 - y1) / (x2 - x1 || 1)) * g.measureText(text).width) / 2;
+    write(text, (x1 + x2) / 2, (y1 + y2) / 2 - 14 - lift - size * 0.62, color, size); g.globalAlpha = 1;
   };
   const near = S < 0 ? -w / 2 : w / 2;
-  measure([-w / 2, h + 1.2, z0], [w / 2, h + 1.2, z0], `폭 ${n1(w)}cm`, INK, 1 - A * 1.8);
-  measure([near, h + 1.2, z0], [near, h + 1.2, z1], `깊이 ${n1(d)}cm`, RED, (A - 0.3) * 3);
+  measure([-w / 2, h + 1.2, z0], [w / 2, h + 1.2, z0], `폭 ${n1(w)}cm`, INK, 1.6 - A * 4);
+  measure([near, h + 1.2, z0], [near, h + 1.2, z1], `깊이 ${n1(d)}cm`, RED, (A - 0.4) * 5);
   if (A > 0.8) { // 남는 자리는 조리대 아래에, 벽에는 벽이라고 적습니다
     g.globalAlpha = Math.min(1, (A - 0.8) * 5);
     const [xa, ya] = P(near, -5.4, rest > 0 ? z1 : counter), [xb] = P(near, -5.4, rest > 0 ? counter : z1), color = rest < ROOM ? RED : INK;
     rule(xa, ya + 6, xb, ya + 6, color, 5); write(rest > 0 ? `남는 자리 ${n1(rest)}cm` : `${n1(-rest)}cm 튀어나옴`, (xa + xb) / 2, ya + 16 + size * 0.6, color, size * 0.88);
     const [xw, yw] = P(near, 26, -2.5); g.font = `600 14px ${css.fontFamily}`; g.textAlign = "center"; g.fillStyle = "#62665f"; g.fillText("벽", xw, yw); g.globalAlpha = 1;
-  }
-  // 처음 한 번, 돌릴 수 있다는 화살표를 정수기 둘레에 그립니다.
-  if (!touched) {
-    const [cx, cy] = P(0, 10, z0 + d / 2), rx = (w / 2 + 11) * k, ry = rx * 0.34;
-    for (const s of [-1, 1]) {
-      const a0 = Math.PI / 2 - s * 0.66, a1 = Math.PI / 2 - s * 1.62, x = cx + rx * Math.cos(a1), y = cy + ry * Math.sin(a1);
-      g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, a0, a1, s > 0); g.moveTo(x - 8, y + 9); g.lineTo(x, y - 1); g.lineTo(x + 8, y + 9);
-      g.lineCap = g.lineJoin = "round"; g.strokeStyle = "#fff"; g.lineWidth = 8; g.stroke(); g.strokeStyle = INK; g.lineWidth = 3; g.stroke();
-    }
-    g.lineCap = "butt";
   }
 }
 
@@ -102,7 +94,7 @@ function checkCup() {
 // [큰 글씨, 설명]
 function verdict() {
   const rest = left(), out = `벽에서 ${gap}cm 띄우면 앞으로 ${n1(gap + p.d / 10)}cm까지 나옵니다. `;
-  if (!side()) return [`앞에서는 폭 ${n1(p.w / 10)}cm`, p.widthOnly * 2 > p.width ? "폭을 알려 준 AI 답은 대부분 여기서 끝납니다. 옆으로 돌려 보세요." : "옆으로 돌리면 깊이가 보입니다."];
+  if (!side()) return [`앞에서는 폭 ${n1(p.w / 10)}cm`, p.widthOnly * 2 > p.width ? "폭을 알려 준 AI 답은 대부분 여기서 끝납니다. 정수기를 옆으로 끌어 돌려 보세요." : "정수기를 옆으로 끌어 돌리면 깊이가 보입니다."];
   if (rest < 0) return [`조리대 밖으로 ${n1(-rest)}cm`, out + "이 자리에는 놓을 수 없습니다."];
   const big = `앞에 ${n1(rest)}cm 남습니다`;
   if (rest < CUP) return [big, out + "컵을 놓으면 떨어집니다."];
