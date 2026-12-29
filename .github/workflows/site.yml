@@ -1,0 +1,82 @@
+# 코드를 올릴 때와 날마다 10:20(한국 시간)에 새 측정 주를 확인하고 사이트를 배포합니다.
+name: 사이트 배포
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "20 1 * * *" # UTC 01:20 = 한국 10:20
+  workflow_dispatch: # Actions 화면에서 직접 실행
+
+# 배포가 겹치면 앞의 것이 끝난 뒤 차례로 합니다.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: 크기 읽는 규칙 시험
+        run: node --test
+
+      - id: pages
+        uses: actions/configure-pages@v6
+
+      - name: 전에 받은 답 꺼내기
+        id: raw
+        uses: actions/cache/restore@v6
+        with:
+          path: data/raw
+          key: raw-latest
+          restore-keys: raw-
+
+      - name: 새 측정 주 받고 페이지 만들기
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+          GAP_MS: 6500
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          node go.mjs fetch || {
+            echo "::warning::새 답을 받지 못해 전에 받은 답으로 만듭니다."
+            node go.mjs build
+          }
+
+      # 중간에 멈춰도 받은 만큼은 보관해 다음에 이어 받습니다. 바뀐 것이 없으면 건너뜁니다.
+      - name: 받은 답 보관
+        if: always() && hashFiles('data/raw/**') != '' && steps.raw.outputs.cache-matched-key != format('raw-{0}', hashFiles('data/raw/**'))
+        uses: actions/cache/save@v6
+        with:
+          path: data/raw
+          key: raw-${{ hashFiles('data/raw/**') }}
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

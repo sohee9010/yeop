@@ -1,0 +1,97 @@
+// AI 답변 원문에서 제품마다 "폭을 말했나, 깊이도 말했나"를 셉니다.
+const N = "(\\d{2,4}(?:\\.\\d+)?)";
+const TRIPLE = new RegExp(`${N}\\s*(?:mm|cm|㎜)?\\s*(?:\\([WDH가-힣]+\\))?\\s*[x×X*]\\s*${N}\\s*(?:mm|cm|㎜)?\\s*(?:\\([WDH가-힣]+\\))?\\s*[x×X*]\\s*${N}\\s*(mm|cm|㎜)?`);
+const WIDTH = new RegExp(`(?:폭|너비|가로)[^\\d\\n]{0,14}${N}\\s*(cm|mm|㎜|센티)`);
+const WIDTH_AFTER = new RegExp(`${N}\\s*(cm|mm|㎜)\\s*(?:의\\s*)?(?:폭|너비)`);
+const DEPTH = new RegExp(`(?:깊이|앞뒤)[^\\d\\n]{0,14}${N}\\s*(cm|mm|㎜|센티)`);
+const cm = (v, u) => (/mm|㎜/.test(u ?? "") || +v > 100 ? +v / 10 : +v);
+
+export function readSizes(text) {
+  const t = text.match(TRIPLE);
+  if (t) return { width: cm(t[1], t[4]), depth: cm(t[2], t[4]), triple: true };
+  const w = text.match(WIDTH) ?? text.match(WIDTH_AFTER);
+  const d = text.match(DEPTH);
+  return { width: w ? cm(w[1], w[2]) : null, depth: d ? cm(d[1], d[2]) : null, triple: false };
+}
+
+// 답을 제품 이름이 나온 자리에서 끊어, 다음 제품이 나오기 전까지를 그 제품 이야기로 봅니다.
+export function splitByProduct(text, products) {
+  const hits = [];
+  for (const p of products)
+    for (const m of text.matchAll(new RegExp(p.match, "gi"))) hits.push({ id: p.id, at: m.index });
+  const all = hits.sort((a, b) => a.at - b.at);
+  // 이름 바로 뒤 괄호 속 모델 번호는 같은 이야기로 잇습니다.
+  const keep = all.filter((h, i) => !(i && all[i - 1].id === h.id && h.at - all[i - 1].at < 45));
+  const parts = {};
+  keep.forEach((h, i) => {
+    let end = Math.min(keep[i + 1]?.at ?? text.length, h.at + 420);
+    const br = text.lastIndexOf("\n", end); // 다음 제품 이름 앞의 브랜드명이 딸려 오지 않게 줄에서 끊습니다.
+    if (keep[i + 1] && br > h.at + 5) end = br;
+    (parts[h.id] ??= []).push(text.slice(h.at, end));
+  });
+  return parts;
+}
+
+const plain = (s) => s.replace(/\*\*|__|`|#+ /g, "").replace(/\s*\|\s*/g, " ").replace(/\[(\d+)\]/g, "").replace(/\s+/g, " ").trim();
+
+// 강조 기호와 역슬래시를 걷어 내야 “아이콘 정수기 **3**”도 읽힙니다.
+const clean = (t) => t.replace(/\\(?=[^\w\s])/g, "").replace(/\*\*|__|`/g, "");
+const LOOSE_DEPTH = new RegExp(`세로[^\\d\\n]{0,14}${N}\\s*(cm|mm|㎜)`);
+const PAIR = new RegExp(`${N}\\s*(?:mm|cm|㎜)?\\s*(?:\\([^)]*\\))?\\s*[x×X*]\\s*${N}`);
+
+// 답 하나를 통째로 봅니다. 애매하면 깊이를 말한 쪽으로 셉니다(세로, 두 숫자 곱 포함).
+export function answerSays(text) {
+  const t = clean(text), s = readSizes(t);
+  const pair = PAIR.test(t);
+  return { width: Boolean(s.width) || pair, depth: Boolean(s.depth) || pair || LOOSE_DEPTH.test(t) };
+}
+
+// 폭 숫자가 나온 줄까지만 보여 줍니다.
+function excerpt(text) {
+  const m = text.match(WIDTH) ?? text.match(WIDTH_AFTER) ?? text.match(TRIPLE);
+  const nl = m ? text.indexOf("\n", m.index + m[0].length) : -1;
+  const s = plain(text.slice(0, nl < 0 ? undefined : nl).replace(/\n\s*[*\-•]\s*/g, " · ").replace(/\(\[?https?:[^)]*\)|\(\[[^\]]*\]\([^)]*\)\)/g, ""));
+  if (s.length <= 120) return s;
+  const cut = m ? Math.max(120, plain(text.slice(0, m.index + m[0].length)).length + 12) : 120;
+  return s.slice(0, cut) + "…";
+}
+
+export function analyze(results, products) {
+  const rows = [];
+  const answers = [];
+  const names = {};
+  const spec = Object.fromEntries(products.map((p) => [p.id, p.w / 10]));
+  for (const r of results) {
+    const ais = Object.fromEntries((r.models ?? []).map((m) => [m.model_id, m.name]));
+    for (const a of r.responses ?? []) {
+      if (a.status !== "ok" || !a.response_text) continue;
+      const text = clean(a.response_text);
+      answers.push({ week: r.week_start, slug: r.question.slug, ...answerSays(text) });
+      for (const p of products)
+        for (const e of a.entities ?? []) if (new RegExp(p.match, "i").test(e.name)) ((names[p.id] ??= {})[e.slug] = (names[p.id][e.slug] ?? 0) + 1);
+      const parts = splitByProduct(text, products);
+      for (const [id, list] of Object.entries(parts)) {
+        // 실제 폭과 크게 다른 숫자는 뒤에 이어진 다른 제품의 크기로 보고 버립니다.
+        const near = (w) => w >= spec[id] - 2 && w <= spec[id] + 3;
+        const sizes = list.map(readSizes).map((s) => (s.width && !near(s.width) ? { width: null, depth: null } : s));
+        const width = sizes.find((s) => s.width)?.width ?? null;
+        const depth = sizes.find((s) => s.depth)?.depth ?? null;
+        const i = Math.max(0, sizes.findIndex((s) => s.width));
+        rows.push({
+          id, width, depth,
+          week: r.week_start, slug: r.question.slug, question: r.question.text,
+          ai: ais[a.model_id] ?? a.model_id,
+          quote: excerpt(list[i]),
+        });
+      }
+    }
+  }
+  const count = (list) => {
+    const said = list.filter((x) => x.width);
+    return { mentions: list.length, width: said.length, widthOnly: said.filter((x) => !x.depth).length };
+  };
+  const slugs = Object.fromEntries(Object.entries(names).map(([id, c]) => [id, Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]]));
+  const byProduct = Object.fromEntries(products.map((p) => [p.id, count(rows.filter((x) => x.id === p.id))]));
+  const tally = (list) => { const w = list.filter((x) => x.width); return { all: list.length, width: w.length, widthOnly: w.filter((x) => !x.depth).length }; };
+  return { rows, answers, tally, slugs, total: tally(answers), byProduct };
+}

@@ -1,0 +1,37 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { analyze, answerSays, readSizes } from "../src/analyze.mjs";
+const products = JSON.parse(readFileSync(new URL("../data/products.json", import.meta.url)));
+
+test("크기 읽기", () => {
+  assert.deepEqual(readSizes("162×365×341mm, 약 9kg"), { width: 16.2, depth: 36.5, triple: true });
+  assert.equal(readSizes("폭이 16.2cm에 불과한").width, 16.2);
+  assert.equal(readSizes("폭이 16.2cm에 불과한").depth, null);
+  assert.equal(readSizes("너비가 단 19cm밖에").width, 19);
+  assert.equal(readSizes("폭 18cm, 깊이 50.4cm, 높이 41.2cm").depth, 50.4);
+  assert.equal(readSizes("180 x 385 x 390 mm의").depth, 38.5);
+  assert.equal(readSizes("4개월마다 교체, 월 32,900원").width, null);
+});
+test("제품마다 따로 셈", () => {
+  const r = { week_start: "2026-12-27", question: { slug: "q", text: "Q" }, models: [{ model_id: "m", name: "AI" }],
+    responses: [{ model_id: "m", status: "ok", entities: [{ name: "쿠쿠 인스퓨어 MINI100 정수기", slug: "s" }],
+      response_text: "쿠쿠 인스퓨어 미니100은 가로 폭 16cm예요.\nSK매직 초소형 플러스는 164×395×345mm예요.\n코웨이 아이콘 정수기 2는 조용해요." }] };
+  const a = analyze([r], products);
+  assert.deepEqual(a.total, { all: 1, width: 1, widthOnly: 0 });
+  assert.equal(a.byProduct["cuckoo-mini100"].widthOnly, 1);
+  assert.equal(a.slugs["cuckoo-mini100"], "s");
+  assert.equal(a.byProduct["coway-icon2"].width, 0);
+});
+test("플러스와 일반형을 섞지 않음", () => {
+  const re = (id) => new RegExp(products.find((p) => p.id === id).match, "i");
+  assert.ok(!re("sk-mini").test("SK매직 초소형 플러스 직수"));
+  assert.ok(re("sk-mini").test("SK매직 초소형 직수 정수기"));
+  assert.ok(!re("coway-icon2").test("코웨이 아이콘 정수기 3"));
+});
+test("답 전체로 셈", () => {
+  assert.deepEqual(answerSays("가로 폭 **16cm**로 슬림해요"), { width: true, depth: false });
+  assert.deepEqual(answerSays("폭 18cm, 깊이 50.4cm"), { width: true, depth: true });
+  assert.deepEqual(answerSays("가로 18cm, 세로 34cm"), { width: true, depth: true });
+  assert.deepEqual(answerSays("초슬림이라 좁은 주방에 좋아요"), { width: false, depth: false });
+});

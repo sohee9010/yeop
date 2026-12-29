@@ -1,0 +1,1 @@
+{"name":"yeop","private":true,"type":"module","engines":{"node":">=20.12"},"scripts":{"go":"node go.mjs","build":"node go.mjs build","test":"node --test"}}
