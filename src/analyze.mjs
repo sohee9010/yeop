@@ -3,12 +3,16 @@ const N = "(\\d{2,4}(?:\\.\\d+)?)";
 const TRIPLE = new RegExp(`${N}\\s*(?:mm|cm|㎜)?\\s*(?:\\([WDH가-힣]+\\))?\\s*[x×X*]\\s*${N}\\s*(?:mm|cm|㎜)?\\s*(?:\\([WDH가-힣]+\\))?\\s*[x×X*]\\s*${N}\\s*(mm|cm|㎜)?`);
 const WIDTH = new RegExp(`(?:폭|너비|가로)[^\\d\\n]{0,14}${N}\\s*(cm|mm|㎜|센티)`);
 const WIDTH_AFTER = new RegExp(`${N}\\s*(cm|mm|㎜)\\s*(?:의\\s*)?(?:폭|너비)`);
-const DEPTH = new RegExp(`(?:깊이|앞뒤)[^\\d\\n]{0,14}${N}\\s*(cm|mm|㎜|센티)`);
+const DEPTH = new RegExp(`(?:깊이|앞뒤|depth)[^\\d\\n]{0,14}${N}\\s*(cm|mm|㎜|센티)`, "i");
+// “가로 180 × 깊이 340 × 높이 385 mm”처럼 이름표가 붙은 곱 표기
+const LABELED = new RegExp(`(?:폭|너비|가로|width)\\s*:?\\s*${N}\\s*(?:mm|cm|㎜)?\\s*[x×X*,]\\s*(?:깊이|depth)\\s*:?\\s*${N}\\s*(mm|cm|㎜)?`, "i");
 const cm = (v, u) => (/mm|㎜/.test(u ?? "") || +v > 100 ? +v / 10 : +v);
 
 export function readSizes(text) {
   const t = text.match(TRIPLE);
   if (t) return { width: cm(t[1], t[4]), depth: cm(t[2], t[4]), triple: true };
+  const l = text.match(LABELED);
+  if (l) return { width: cm(l[1], l[3]), depth: cm(l[2], l[3]), triple: false };
   const w = text.match(WIDTH) ?? text.match(WIDTH_AFTER);
   const d = text.match(DEPTH);
   return { width: w ? cm(w[1], w[2]) : null, depth: d ? cm(d[1], d[2]) : null, triple: false };

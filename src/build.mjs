@@ -93,11 +93,11 @@ ${data ? `<script type="application/json" id="data">${JSON.stringify(data).repla
 
   const byDepth = [...list].sort((x, y) => x.d - y.d);
   const deepest = byDepth.at(-1), shortest = byDepth[0];
-  const fact = `정수기 폭을 숫자로 말한 AI 답 ${T.width}개 중 ${T.widthOnly}개는 깊이를 말하지 않았습니다.`;
+  const fact = `정수기 폭을 숫자로 말한 AI 답 ${T.width}개 중 ${T.widthOnly}개는 깊이가 몇 cm인지 말하지 않았습니다.`;
   page("", {
     title: "옆에서 보면: AI가 추천한 한 뼘 정수기, 깊이는 몇 cm?", desc: `${fact} 정수기를 옆으로 돌려 우리 집 조리대에 남는 자리를 확인하세요.`,
     data: { ...appData, now: lead.id },
-    body: (up) => stage(lead, `폭 ${c1(lead.w)}cm 정수기,<br>옆에서 보면?`, `AI 답 ${T.width}개 중 ${T.widthOnly}개가 깊이를 말하지 않았습니다.`, up) + `
+    body: (up) => stage(lead, `폭 ${c1(lead.w)}cm 정수기,<br>옆에서 보면?`, `AI 답 ${T.width}개 중 ${T.widthOnly}개가 깊이 숫자를 빠뜨렸습니다.`, up) + `
 <section class="found"><h2>${T.width}개 중 ${T.widthOnly}개</h2>${ticks(T.widthOnly, T.width)}<p>${fact} 폭은 비슷해도 깊이는 ${c1(shortest.d)}cm(${esc(shortest.name)})부터 ${c1(deepest.d)}cm(${esc(deepest.name)})까지 벌어집니다.</p>${table(up, byDepth)}</section>
 <section><h2>AI에게 한 질문</h2><ul class="qs">${idx.questions.map((q) => `<li><a href="${up}q/${q.slug}/">${esc(q.text)}</a></li>`).join("")}</ul></section></main>`,
   });

@@ -35,3 +35,10 @@ test("답 전체로 셈", () => {
   assert.deepEqual(answerSays("가로 18cm, 세로 34cm"), { width: true, depth: true });
   assert.deepEqual(answerSays("초슬림이라 좁은 주방에 좋아요"), { width: false, depth: false });
 });
+
+test("이름표가 붙은 곱 표기와 영어 깊이도 깊이로 센다", () => {
+  assert.deepEqual(readSizes("가로 180 × 깊이 340 × 높이 385 mm로"), { width: 18, depth: 34, triple: false });
+  assert.deepEqual(readSizes("가로 16 × 깊이 36.8 × 높이 38.5cm라"), { width: 16, depth: 36.8, triple: false });
+  assert.equal(readSizes("width 20cm, depth 43cm, 0.42kg").depth, 43);
+  assert.equal(readSizes("폭·깊이 확인 (예: 코웨이 아이콘3 16cm)").triple, false);
+});
